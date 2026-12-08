@@ -15,11 +15,26 @@ Built in **about 5 hours** of wall-clock time, in one session, by one person dir
 on [Vantage](https://github.com/romaninsh/vantage). It is written as a comparison with
 [HyScribe](https://hyscribe.com), a WordPress replacement written in Rust.
 
+- [Screenshots](docs/SCREENSHOTS.md): 16 screens side by side with WordPress, 10 more of Press
 - [Features, every one](docs/FEATURES.md): 282 features checked off, with the WordPress
   behaviour behind each
 - [Tests, every one](docs/TESTS.md): 226 scenarios, 300 steps, 20 access cases, 48 unit tests
 - [How it was built](agents/README.md): specs, decisions and progress, chunk by chunk
 - [Vantage gaps found](FEEDBACK.md): 19 things the framework couldn't do yet
+
+## Screenshots
+
+WordPress on the left, Press on the right, on the same database.
+[All screens side by side](docs/SCREENSHOTS.md).
+
+| WordPress | Press |
+|---|---|
+| ![WordPress posts list](docs/screenshots/posts-wordpress.png) | ![Press posts list](docs/screenshots/posts-press.png) |
+| ![WordPress public post](docs/screenshots/site-post-wordpress.png) | ![Press public post](docs/screenshots/site-post-press.png) |
+
+| Press: the classic editor | Press: Dashboard |
+|---|---|
+| ![Press post editor](docs/screenshots/post-editor-press.png) | ![Press dashboard](docs/screenshots/dashboard-press.png) |
 
 ## Why
 
