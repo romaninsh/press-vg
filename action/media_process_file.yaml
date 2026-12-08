@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Writes an upload into data/uploads/<dir>/ as the plan says (the original or its -scaled /
+# -rotated copy, then each image size, by ImageMagick in scripts/wp-uploads), and stores every
+# file it wrote in upload_file (the copy's own served bytes). Returns what was written, size
+# name by size name; a size missing from the answer was not made (no ImageMagick). Its own
+# action so scenario tests can stub it. Spec: agents/chunks/03-media/notes/storage.md.
+kind: script
+label: Store an uploaded file
+params:
+  attachment_id: { type: int, required: false }
+  input: { type: string }
+  dir: { type: string, required: false }
+  plan: { type: string }
+  content_type: { type: string }
+returns:
+  files: { type: json }
+body: |
+  let dir = args.dir ?? "";
+  let r = table("upload_run").where("op", "process").where("input", args.input)
+                             .where("dir", dir).where("plan", args.plan).list();
+  if r.len() == 0 { fail("The file could not be stored."); }
+  let written = r[0].files ?? [];
+  let files = table("upload_file");
+  let out = [];
+  let stamp = now().format("%Y-%m-%dT%H:%M:%SZ");
+  for f in written {
+    let id = if dir == "" { f.file } else { dir + "/" + f.file };
+    files.insert(#{ id: id, attachment_id: args.attachment_id, size_name: f.name,
+                    content_type: args.content_type, size: f.bytes, created_at: stamp });
+    files.action("put_file", #{ id: id, column: "content", path: f.path });
+    out.push(#{ name: f.name, file: f.file, bytes: f.bytes });
+  }
+  #{ files: out }

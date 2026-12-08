@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The Users list's views (chunk 05, users-list.md): people per role, one row per role with at
+# least one person, plus `none` (no role). "All" is the count of the users entity.
+# Same role rule as admin_user (first true key of wp_capabilities that is a role).
+# Rule: without list_users, no rows.
+datasource: wp
+title: Users per role
+id_column: role
+columns:
+  - { name: role, type: string, flags: [id] }
+  - { name: role_name, label: Role, type: string, flags: [title] }
+  - { name: users, label: Users, type: int }
+invariants:
+  role:
+    script: |
+      let c = session.caps ?? "";
+      if !(c.contains(",list_users,") || c.contains(",*,")) {
+        table.where("role", "-");
+      }
+mysql:
+  rhai: |
+    let caps = "m.meta_value";
+    let roles = "COALESCE((SELECT o.option_value FROM wp_options o WHERE o.option_name = 'wp_user_roles'), '')";
+    let first_key = `SUBSTRING_INDEX(SUBSTRING_INDEX(COALESCE(REGEXP_SUBSTR(${caps}, 's:[0-9]+:"[^"]+";b:1;'), ''), '"', 2), '"', -1)`;
+    let role = `IF(${first_key} <> '' AND LOCATE(CONCAT('"', ${first_key}, '";a:2:{s:4:"name";'), ${roles}) > 0, ${first_key}, '')`;
+    let role_name = `IF(${role} = '', '', SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(${roles}, CONCAT('"', ${role}, '";a:2:{s:4:"name";s:'), -1), '"', 2), '"', -1))`;
+    let per_user = sql::select()
+        .from(sql::ident("wp_usermeta").alias("m"))
+        .expression(sql::expr(`IF(${role} = '', 'none', ${role})`).alias("role"))
+        .expression(sql::expr(`IF(${role} = '', 'No role', ${role_name})`).alias("role_name"))
+        .where(sql::expr("m.meta_key = 'wp_capabilities' AND m.user_id IN (SELECT u.ID FROM wp_users u)"));
+    sql::select()
+        .from_as(per_user, "x")
+        .field("role")
+        .expression(sql::expr("MAX(x.role_name)").alias("role_name"))
+        .expression(sql::expr("CAST(COUNT(*) AS SIGNED)").alias("users"))
+        .group_by(sql::ident("role"))

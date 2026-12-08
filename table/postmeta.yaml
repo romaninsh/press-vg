@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: wp
+title: Post meta
+table: wp_postmeta
+columns:
+  - { name: meta_id, label: "#", type: int, flags: [id, auto] }
+  - { name: post_id, label: Post, type: int, flags: [mandatory], references: post }
+  - { name: post.post_title, label: Post, type: string }
+  - { name: meta_key, label: Key, type: string, flags: [title, searchable] }
+  - { name: meta_value, label: Value, type: string, flags: [searchable] }

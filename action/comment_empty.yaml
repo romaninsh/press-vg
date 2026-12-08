@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Empty Spam / Empty Trash: every comment of that status submitted before the list was loaded
+# (before_gmt), deleted as comment_delete does. Spec: notes/comment-moderation.md.
+kind: script
+label: Empty
+atomic: true
+params:
+  status: { type: string, label: "Status (spam, trash)" }
+  before_gmt: { type: string, label: "Submitted before (GMT, YYYY-MM-DD HH:MM:SS)" }
+returns:
+  done: { type: int }
+  ids: { type: array }
+body: |
+  import "wp" as wp;
+  import "comments" as cm;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "moderate_comments") { fail("Sorry, you are not allowed to edit comments on this post."); }
+  let status = `${args.status}`;
+  if status != "spam" && status != "trash" { fail("Only Spam or Trash can be emptied"); }
+  let before = wp::parse_local(args.before_gmt);
+  if before == () { fail("Invalid date."); }
+  let db = #{ comment: table("comment"), commentmeta: table("commentmeta"), post: table("post"),
+              meta: table("postmeta"), option: table("option"), clock: table("site_clock"), who: who };
+  let ids = [];
+  for c in db.comment.where("comment_approved", status).list() {
+    if wp::db_date(c.comment_date_gmt) < before { ids.push(c.comment_ID); }
+  }
+  cm::moderate(db, ids, "delete")

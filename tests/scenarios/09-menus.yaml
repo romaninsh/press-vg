@@ -1,0 +1,160 @@
+# Chunk 09: menus as wp_navigation posts with WordPress's block markup.
+# Spec: agents/chunks/09-menus/notes/*.md. Expected markup is exact (byte for byte).
+fixtures: 09-menus
+vars:
+  header_menu:  { record: post, id: 7 }
+  footer_menu:  { record: post, id: 8 }
+  header_revs:  { vista: post, where: { post_parent: 7, post_type: revision } }
+  footer_revs:  { vista: post, where: { post_parent: 8, post_type: revision } }
+  menus:        { vista: post, where: { post_type: wp_navigation } }
+
+scenarios:
+  save:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: The header menu gets a page with a post under it, a category, a tag, a custom link and keeps All pages
+        do:
+          action: navigation_save
+          args:
+            id: 7
+            items: '[{"kind":"link","type":"page","id":34,"label":"About","url":"","new_tab":false,"children":[{"kind":"link","type":"post","id":20,"label":"Hello","url":"","new_tab":false,"children":[]}]},{"kind":"link","type":"category","id":3,"label":"News","url":"","new_tab":false,"children":[]},{"kind":"link","type":"tag","id":10,"label":"city break","url":"","new_tab":false,"children":[]},{"kind":"link","type":"custom","label":"Shop","url":"example.com/shop","new_tab":true,"children":[]},{"kind":"raw","markup":"<!-- wp:page-list /-->"}]'
+        assert:
+          - |
+            header_menu.post_content ==
+              `<!-- wp:navigation-submenu {"label":"About","type":"page","id":34,"url":"http://localhost:8080/?page_id=34","kind":"post-type"} -->` + "\n" +
+              `<!-- wp:navigation-link {"label":"Hello","type":"post","id":20,"url":"http://localhost:8080/?p=20","kind":"post-type"} /-->` + "\n" +
+              `<!-- /wp:navigation-submenu -->` + "\n\n" +
+              `<!-- wp:navigation-link {"label":"News","type":"category","id":3,"url":"http://localhost:8080/?cat=3","kind":"taxonomy"} /-->` + "\n\n" +
+              `<!-- wp:navigation-link {"label":"city break","type":"tag","id":10,"url":"http://localhost:8080/?tag=city-break","kind":"taxonomy"} /-->` + "\n\n" +
+              `<!-- wp:navigation-link {"label":"Shop","opensInNewTab":true,"url":"http://example.com/shop","kind":"custom"} /-->` + "\n\n" +
+              `<!-- wp:page-list /-->`
+          - header_menu.post_modified_gmt > header_menu.post_date_gmt
+          - header_menu.post_name == "navigation"
+          - header_revs.count() == 1
+          - header_revs.first().post_name == "7-revision-v1"
+          - header_revs.first().post_content == header_menu.post_content
+        what_if: [escaping, missing-label, missing-target, too-deep, empty-menu]
+      - step: Saving the same items again writes no second revision
+        do:
+          action: navigation_save
+          args:
+            id: 7
+            items: '[{"kind":"link","type":"page","id":34,"label":"About","label_is_html":true,"url":"http://localhost:8080/?page_id=34","new_tab":false,"children":[{"kind":"link","type":"post","id":20,"label":"Hello","label_is_html":true,"url":"http://localhost:8080/?p=20","new_tab":false,"children":[]}]},{"kind":"link","type":"category","id":3,"label":"News","label_is_html":true,"url":"http://localhost:8080/?cat=3","new_tab":false,"children":[]},{"kind":"link","type":"tag","id":10,"label":"city break","label_is_html":true,"url":"http://localhost:8080/?tag=city-break","new_tab":false,"children":[]},{"kind":"link","type":"custom","label":"Shop","label_is_html":true,"url":"http://example.com/shop","new_tab":true,"children":[]},{"kind":"raw","markup":"<!-- wp:page-list /-->"}]'
+        assert:
+          - header_revs.count() == 1
+
+  escaping:
+    steps:
+      - step: Labels are HTML-escaped and attributes JSON-escaped as WordPress writes them
+        do:
+          action: navigation_save
+          args:
+            id: 7
+            items: '[{"kind":"link","type":"custom","label":"Tom & Jerry <3 say \"hi\" -- now","url":"https://x.test/?a=1&b=--2","new_tab":false,"children":[]},{"kind":"link","type":"custom","label":"Caf&eacute; <strong>bold</strong>","label_is_html":true,"url":"https://x.test/cafe","new_tab":false,"children":[]}]'
+        assert:
+          - |
+            header_menu.post_content ==
+              `<!-- wp:navigation-link {"label":"Tom \u0026amp; Jerry \u0026lt;3 say \u0022hi\u0022 \u002d\u002d now","url":"https://x.test/?a=1\u0026b=\u002d\u002d2","kind":"custom"} /-->` + "\n\n" +
+              `<!-- wp:navigation-link {"label":"Caf\u0026eacute; \u003cstrong\u003ebold\u003c/strong\u003e","url":"https://x.test/cafe","kind":"custom"} /-->`
+
+  missing-label:
+    steps:
+      - step: A link without a label is refused
+        do:
+          action: navigation_save
+          args: { id: 7, items: '[{"kind":"link","type":"custom","label":"  ","url":"https://x.test","new_tab":false,"children":[]}]' }
+        fails: "Every menu item needs a Navigation Label."
+
+  missing-target:
+    steps:
+      - step: A new link to a page that doesn't exist is refused
+        do:
+          action: navigation_save
+          args: { id: 7, items: '[{"kind":"link","type":"page","id":999,"label":"Gone","url":"","new_tab":false,"children":[]}]' }
+        fails: "links to something that no longer exists"
+
+  too-deep:
+    steps:
+      - step: Six levels of nesting are refused
+        do:
+          action: navigation_save
+          args: { id: 7, items: '[{"kind":"link","type":"custom","label":"1","url":"/a","children":[{"kind":"link","type":"custom","label":"2","url":"/a","children":[{"kind":"link","type":"custom","label":"3","url":"/a","children":[{"kind":"link","type":"custom","label":"4","url":"/a","children":[{"kind":"link","type":"custom","label":"5","url":"/a","children":[{"kind":"link","type":"custom","label":"6","url":"/a","children":[]}]}]}]}]}]}]' }
+        fails: "Menus can be nested at most 5 levels deep."
+
+  empty-menu:
+    steps:
+      - step: Removing every item leaves empty content (the header then lists all pages)
+        do:
+          action: navigation_save
+          args: { id: 7, items: '[]' }
+        assert:
+          - header_menu.post_content == ""
+          - header_revs.count() == 1
+
+  keep-unknown:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: A search block and attributes we don't edit survive a save that renames the link
+        do:
+          action: navigation_save
+          args:
+            id: 8
+            items: '[{"kind":"link","type":"page","id":34,"label":"News and blog","url":"http://localhost:8080/?page_id=34","new_tab":false,"extra":[["description","\"Our news\""],["className","\"is-style-bold\""]],"children":[]},{"kind":"raw","markup":"<!-- wp:search {\"label\":\"Search\",\"buttonText\":\"Search\"} /-->"}]'
+        assert:
+          - |
+            footer_menu.post_content ==
+              `<!-- wp:navigation-link {"label":"News and blog","type":"page","description":"Our news","id":34,"url":"http://localhost:8080/?page_id=34","kind":"post-type","className":"is-style-bold"} /-->` + "\n\n" +
+              `<!-- wp:search {"label":"Search","buttonText":"Search"} /-->`
+          - footer_revs.count() == 2
+
+  create:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: A new menu takes the next free name and becomes the newest published menu
+        do: { action: navigation_create, args: { title: "" } }
+        assert:
+          - menus.count() == 3
+          - table("post").get(result.id).post_title == "Navigation 2"
+          - table("post").get(result.id).post_name == "navigation-2"
+          - table("post").get(result.id).post_status == "publish"
+          - table("post").get(result.id).post_type == "wp_navigation"
+          - table("post").get(result.id).post_content == ""
+          - table("post").get(result.id).comment_status == "closed"
+          - table("post").get(result.id).ping_status == "closed"
+          - table("post").get(result.id).post_author == 1
+          - table("post").get(result.id).guid == `http://localhost:8080/?p=${result.id}`
+          - table("post").where("post_parent", result.id).count() == 0
+
+  rename:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: Renaming keeps the slug
+        do:
+          action: navigation_save
+          args: { id: 7, title: "Main menu", items: '[{"kind":"raw","markup":"<!-- wp:page-list /-->"}]' }
+        assert:
+          - header_menu.post_title == "Main menu"
+          - header_menu.post_name == "navigation"
+          - header_menu.post_content == "<!-- wp:page-list /-->"
+
+  delete:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: Delete Menu removes the menu and its revisions for good
+        do: { action: navigation_delete, args: { id: 8 } }
+        assert:
+          - footer_menu == ()
+          - footer_revs.count() == 0
+          - menus.count() == 1
+        what_if: [delete-not-a-menu]
+
+  delete-not-a-menu:
+    steps:
+      - step: A page id is not a menu
+        do: { action: navigation_delete, args: { id: 34 } }
+        fails: "Invalid menu."

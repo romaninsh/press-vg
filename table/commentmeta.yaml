@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: wp
+title: Comment meta
+table: wp_commentmeta
+columns:
+  - { name: meta_id, label: "#", type: int, flags: [id, auto] }
+  - { name: comment_id, label: Comment, type: int, flags: [mandatory], references: comment }
+  - { name: comment.comment_author, label: Comment by, type: string }
+  - { name: meta_key, label: Key, type: string, flags: [title, searchable] }
+  - { name: meta_value, label: Value, type: string, flags: [searchable] }

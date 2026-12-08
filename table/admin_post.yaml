@@ -1,0 +1,88 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The web admin's Posts list: one row per wp_posts row of type 'post', with what the list
+# shows from other tables (author name, categories, tags, sticky). Read-only; writes go
+# through actions on `post`, `postmeta`, `term_relationship`, ...
+# Dates are WordPress local time, kept as text (`2026-12-06 15:14:00`) so no zone shift.
+datasource: wp
+title: Admin post
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: post_title, label: Title, type: string, flags: [title] }
+  - { name: post_status, label: Status, type: string }
+  - { name: post_author, label: Author, type: int }
+  - { name: author_name, label: Author, type: string }
+  - { name: post_name, label: Slug, type: string }
+  - { name: post_password, type: string }
+  - { name: comment_status, type: string }
+  - { name: ping_status, type: string }
+  - { name: post_excerpt, type: string }
+  - { name: summary, type: string }
+  - { name: thumbnail_id, type: int }
+  - { name: post_date, label: Date, type: string }
+  - { name: post_modified, label: Modified, type: string }
+  - { name: month, label: Month, type: string }
+  - { name: has_password, type: int }
+  - { name: sticky, type: int }
+  - { name: comment_count, label: Comments, type: int }
+  - { name: pending_comments, label: Pending comments, type: int }
+  - { name: categories, type: string }
+  - { name: category_ids, type: string }
+  - { name: tags, type: string }
+  - { name: tag_ids, type: string }
+  - { name: haystack, type: string }
+  - { name: content_preview, type: string }
+# Reads per role (chunk 05, roles-and-capabilities.md): no edit_posts (subscribers) -> no rows;
+# without read_private_posts, other people's private posts are hidden (WP_Query perm=readable).
+# Rule scripts can't import lib/: caps is the session's ",cap,...," text.
+invariants:
+  ID:
+    script: |
+      let c = session.caps ?? "";
+      if !c.contains(",*,") {
+        if !c.contains(",edit_posts,") {
+          table.where("ID", 0);
+        } else if !c.contains(",read_private_posts,") {
+          table.where(|t| or(t.where("post_status", "in", ["publish", "future", "draft", "pending", "trash", "auto-draft", "inherit"]),
+                             t.where("post_author", session.user_id)));
+        }
+      }
+mysql:
+  rhai: |
+    let terms = |tax| `(SELECT CAST(JSON_ARRAYAGG(JSON_OBJECT('id', tt.term_taxonomy_id, 'name', t.name)) AS CHAR)
+        FROM wp_term_relationships tr
+        JOIN wp_term_taxonomy tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+        JOIN wp_terms t ON t.term_id = tt.term_id
+        WHERE tr.object_id = wp_posts.ID AND tt.taxonomy = '${tax}')`;
+    let ids = |tax| `(SELECT CONCAT(',', GROUP_CONCAT(tt.term_taxonomy_id), ',')
+        FROM wp_term_relationships tr
+        JOIN wp_term_taxonomy tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+        WHERE tr.object_id = wp_posts.ID AND tt.taxonomy = '${tax}')`;
+    sql::select()
+        .from("wp_posts")
+        .expression(sql::expr("wp_posts.ID").alias("ID"))
+        .field("post_title")
+        .field("post_status")
+        .field("post_author")
+        .expression(sql::expr("COALESCE((SELECT u.display_name FROM wp_users u WHERE u.ID = wp_posts.post_author), '')").alias("author_name"))
+        .field("post_name")
+        .field("post_password")
+        .field("comment_status")
+        .field("ping_status")
+        .field("post_excerpt")
+        .expression(sql::expr("IF(wp_posts.post_excerpt <> '', wp_posts.post_excerpt, LEFT(wp_posts.post_content, 2000))").alias("summary"))
+        .expression(sql::expr("(SELECT CAST(pm.meta_value AS SIGNED) FROM wp_postmeta pm WHERE pm.post_id = wp_posts.ID AND pm.meta_key = '_thumbnail_id' LIMIT 1)").alias("thumbnail_id"))
+        .expression(sql::expr("DATE_FORMAT(wp_posts.post_date, '%Y-%m-%d %H:%i:%s')").alias("post_date"))
+        .expression(sql::expr("DATE_FORMAT(wp_posts.post_modified, '%Y-%m-%d %H:%i:%s')").alias("post_modified"))
+        .expression(sql::expr("DATE_FORMAT(wp_posts.post_date, '%Y%m')").alias("month"))
+        .expression(sql::expr("CAST(wp_posts.post_password <> '' AS SIGNED)").alias("has_password"))
+        .expression(sql::expr("CAST(COALESCE((SELECT o.option_value REGEXP CONCAT('i:[0-9]+;i:', wp_posts.ID, ';') FROM wp_options o WHERE o.option_name = 'sticky_posts'), 0) AS SIGNED)").alias("sticky"))
+        .expression(sql::expr("CAST(wp_posts.comment_count AS SIGNED)").alias("comment_count"))
+        .expression(sql::expr("CAST((SELECT COUNT(*) FROM wp_comments c WHERE c.comment_post_ID = wp_posts.ID AND c.comment_approved = '0' AND c.comment_type <> 'note') AS SIGNED)").alias("pending_comments"))
+        .expression(sql::expr(terms.call("category")).alias("categories"))
+        .expression(sql::expr(ids.call("category")).alias("category_ids"))
+        .expression(sql::expr(terms.call("post_tag")).alias("tags"))
+        .expression(sql::expr(ids.call("post_tag")).alias("tag_ids"))
+        .expression(sql::expr("CONCAT_WS(' ', wp_posts.post_title, wp_posts.post_excerpt, wp_posts.post_content)").alias("haystack"))
+        .expression(sql::expr("LEFT(TRIM(REGEXP_REPLACE(REGEXP_REPLACE(wp_posts.post_content, '<!--.*?-->|<[^>]*>', ' '), '[[:space:]]+', ' ')), 300)").alias("content_preview"))
+        .where(sql::expr("wp_posts.post_type = 'post'"))

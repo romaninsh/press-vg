@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The roles of wp_user_roles (chunk 05, add-user.md): key, name and position, in stored order.
+# Names only, never capabilities. Read by the role selects of Users and General Settings.
+# The option is PHP-serialized: each role is the n-th `"<key>";a:2:{s:4:"name";s:N:"<Name>"`.
+datasource: wp
+title: Role
+id_column: role
+columns:
+  - { name: role, label: Key, type: string, flags: [id] }
+  - { name: name, label: Role, type: string, flags: [title] }
+  - { name: position, type: int }
+  - { name: editable, type: int }
+mysql:
+  rhai: |
+    let roles = "(SELECT o.option_value FROM wp_options o WHERE o.option_name = 'wp_user_roles')";
+    let def = `REGEXP_SUBSTR(${roles}, '"[^"]+";a:2:.s:4:"name";s:[0-9]+:"[^"]*"', 1, seq.n)`;
+    let seq = sql::select().from("wp_options").expression(sql::expr("ROW_NUMBER() OVER ()").alias("n")).limit(60, 0);
+    sql::select()
+        .from_as(seq, "seq")
+        .expression(sql::expr(`SUBSTRING_INDEX(SUBSTRING_INDEX(${def}, '"', 2), '"', -1)`).alias("role"))
+        .expression(sql::expr(`SUBSTRING_INDEX(SUBSTRING_INDEX(${def}, '"', -2), '"', 1)`).alias("name"))
+        .expression(sql::expr("CAST(seq.n AS SIGNED)").alias("position"))
+        .expression(sql::expr("1").alias("editable"))
+        .where(sql::expr(`${def} IS NOT NULL`))

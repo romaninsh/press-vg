@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Clear failed uploads: staging rows (pending or failed) older than an hour, one by one.
+# Spec: agents/chunks/03-media/notes/upload.md.
+kind: script
+label: Clear failed uploads
+icon: Trash2
+returns:
+  cleared: { type: int }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "upload_files") { fail("Sorry, you are not allowed to upload files."); }
+  let cutoff = now().add_minutes(-60).format("%Y-%m-%dT%H:%M:%SZ");
+  let staging = table("upload_staging");
+  let n = 0;
+  for s in staging.list() {
+    if `${s.created_at ?? ""}` < cutoff { staging.delete(s.id); n += 1; }
+  }
+  #{ cleared: n }

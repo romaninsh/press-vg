@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Upload from the desktop: the picked file goes into a staging row (the same checks as the
+# browser's media_upload_start), then media_upload_finish makes the attachment.
+# Spec: agents/chunks/03-media/notes/upload.md "media_upload_form + media_upload_desktop".
+kind: script
+label: Upload…
+icon: Upload
+returns:
+  attachment_id: { type: int }
+body: |
+  import "wp" as wp;
+  import "media" as media;
+  if !session.is_desktop() { fail("Files are uploaded this way on the desktop only"); }
+  let f = actions.media_upload_form();
+  let file = f.file;
+  let who = wp::who(true, session.user_id, session.caps);
+  let type = media::mime_for(file.name);
+  if type == () { fail("Sorry, you are not allowed to upload this file type."); }
+  if file.size > media::MAX_BYTES() { fail("This file exceeds the maximum upload size for this site."); }
+  let post_id = f.post_id ?? 0;
+  if post_id != 0 {
+    let p = table("post").get(post_id);
+    if p == () || ["attachment", "revision", "nav_menu_item"].contains(p.post_type) || p.post_status == "trash" {
+      fail("That post doesn't exist.");
+    }
+  }
+  let staging = table("upload_staging");
+  let id = uuid_v7();
+  staging.insert(#{ id: id, name: file.name, content_type: type.mime, size: file.size, post_id: post_id,
+                    user_id: who.me, state: "pending", created_at: now().format("%Y-%m-%dT%H:%M:%SZ") });
+  staging.action("put_file", #{ id: id, column: "content", path: file.path });
+  let r = actions.media_upload_finish(#{ id: id });
+  toast(`“${r.title}” uploaded`, "success");
+  #{ attachment_id: r.attachment_id }

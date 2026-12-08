@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# "Remove featured image" (delete_post_thumbnail): the post's _thumbnail_id rows go.
+# Spec: agents/chunks/03-media/notes/editor-dialogs.md.
+kind: script
+label: Remove featured image
+atomic: true
+params:
+  post_id: { type: int, label: Post }
+returns:
+  removed: { type: int }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let db = #{ post: table("post"), meta: table("postmeta"), option: table("option") };
+  let p = db.post.get(args.post_id);
+  if p == () { fail("That post doesn't exist."); }
+  if !wp::can_edit_post(who.caps, who.me, p, "", db.option) { fail("Sorry, you are not allowed to edit this post."); }
+  #{ removed: wp::delete_post_meta(db, args.post_id, "_thumbnail_id") }

@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The editor's featured image (set_post_thumbnail): one _thumbnail_id row on the post, saved at
+# once, as WordPress's box does. Images only. Spec: agents/chunks/03-media/notes/editor-dialogs.md.
+kind: script
+label: Set featured image
+atomic: true
+params:
+  post_id: { type: int, label: Post }
+  attachment_id: { type: int, label: Image }
+returns:
+  thumbnail_id: { type: int }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let db = #{ post: table("post"), meta: table("postmeta"), option: table("option") };
+  let p = db.post.get(args.post_id);
+  if p == () || ["attachment", "revision", "nav_menu_item"].contains(p.post_type) { fail("That post doesn't exist."); }
+  if !wp::can_edit_post(who.caps, who.me, p, "", db.option) { fail("Sorry, you are not allowed to edit this post."); }
+  let aid = parse_int(`${args.attachment_id}`);
+  let a = db.post.get(aid);
+  if a == () || a.post_type != "attachment" || !wp::text(a.post_mime_type).starts_with("image/") {
+    fail("Sorry, you are not allowed to attach files to this post.");
+  }
+  let rows = db.meta.where("post_id", args.post_id).where("meta_key", "_thumbnail_id").list();
+  if rows.len() == 0 {
+    wp::add_post_meta(db, args.post_id, "_thumbnail_id", `${aid}`);
+  } else {
+    if wp::text(rows[0].meta_value) != `${aid}` {
+      db.meta.patch(rows[0].meta_id, #{ meta_value: `${aid}` });
+    }
+    for i in 1..rows.len() { db.meta.delete(rows[i].meta_id); }
+  }
+  #{ thumbnail_id: aid }

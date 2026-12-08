@@ -1,0 +1,349 @@
+# Chunk 01 Posts: the editor, Quick Edit, Bulk Edit, Quick Draft, Screen Options, time zones.
+# Specs: agents/chunks/01-posts/notes/{editor,save-rules,quick-edit,bulk-edit,dashboard,screen-options}.md
+# Dates are text `YYYY-MM-DD HH:MM:SS` (save-rules.md "Dates are text"); gmt_offset 0 unless set.
+# Clock 2026-12-08T10:00:00Z. Term taxonomy ids: 1 Uncategorized, 3 News, 5 Food, 8 Recipes
+# (under Food), 10 "city break", 13 baking. Posts: 11 published+sticky (News, city break, 2
+# comments), 12 draft (floating date), 13 trashed, 14 its revision, 15 scheduled 2026-12-20, 16
+# published (Uncategorized, baking).
+fixtures: posts
+vars:
+  office:     { record: post, id: 11 }
+  idea:       { record: post, id: 12 }
+  soon:       { record: post, id: 15 }
+  hello:      { record: post, id: 16 }
+  uncat:      { record: term_taxonomy, id: 1 }
+  news:       { record: term_taxonomy, id: 3 }
+  food:       { record: term_taxonomy, id: 5 }
+  city_break: { record: term_taxonomy, id: 10 }
+  baking:     { record: term_taxonomy, id: 13 }
+  sticky_opt: { vista: option, where: { option_name: sticky_posts } }
+  gmt_offset: { vista: option, where: { option_name: gmt_offset } }
+  demo_meta:  { vista: usermeta, where: { user_id: 1 } }
+
+scenarios:
+  editor:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T10:00:00Z
+    steps:
+      - step: Add New creates an auto-draft as WordPress does
+        do: { action: post_new }
+        assert:
+          - table("post").get(result.id).post_status == "auto-draft"
+          - table("post").get(result.id).post_title == "Auto Draft"
+          - table("post").get(result.id).post_type == "post"
+          - table("post").get(result.id).post_name == ""
+          - table("post").get(result.id).post_author == 1
+          - table("post").get(result.id).post_date == "2026-12-08 10:00:00"
+          - table("post").get(result.id).post_date_gmt == "0000-00-00 00:00:00"
+          - table("post").get(result.id).post_modified == "2026-12-08 10:00:00"
+          - table("post").get(result.id).post_modified_gmt == "0000-00-00 00:00:00"
+          - table("post").get(result.id).comment_status == "open"
+          - table("post").get(result.id).ping_status == "open"
+          - table("post").get(result.id).guid == "http://localhost:8080/?p=" + result.id
+          - table("term_relationship").where("object_id", result.id).count() == 0
+          - table("postmeta").where("post_id", result.id).count() == 0
+        vars:
+          fresh: { record: post, from: result.id }
+
+      - step: Publishing it with a taken title, no category and two tags
+        do:
+          action: post_save
+          args: { id: $fresh, intent: publish, post_title: "Our new office is open", post_content: "<p>Second office</p>",
+                  post_excerpt: "", visibility: public, sticky: false, date: "", category_ids: "", tags: "city break, Lisbon",
+                  allow_comments: true, allow_pings: false, post_author: 1 }
+        assert:
+          - result.message == "published"
+          - fresh.post_status == "publish"
+          - fresh.post_name == "our-new-office-is-open-2"
+          - fresh.post_date == "2026-12-08 10:00:00"
+          - fresh.post_date_gmt == "2026-12-08 10:00:00"
+          - fresh.post_modified == "2026-12-08 10:00:00"
+          - fresh.comment_status == "open"
+          - fresh.ping_status == "closed"
+          - fresh.guid == "http://localhost:8080/?p=" + fresh.ID
+          - table("term_relationship").where("object_id", fresh.ID).where("term_taxonomy_id", 1).count() == 1
+          - uncat.count == 2
+          - city_break.count == 2
+          - table("term").where("name", "Lisbon").count() == 1
+          - 'table("term_taxonomy").where("term_id", table("term").where("name", "Lisbon").first().term_id).first().count == 1'
+          - table("postmeta").where("post_id", fresh.ID).where("meta_key", "_edit_last").first().meta_value == "1"
+        what_if: [empty-post, private-visibility, invalid-date]
+
+      - step: An hour later the slug is changed and the post made sticky
+        clock: +1h
+        do:
+          action: post_save
+          args: { id: $fresh, intent: update, post_status: publish, post_name: "Lisbon Office", sticky: true }
+        assert:
+          - result.message == "updated"
+          - fresh.post_name == "lisbon-office"
+          - fresh.post_modified == "2026-12-08 11:00:00"
+          - fresh.post_date == "2026-12-08 10:00:00"
+          - table("postmeta").where("post_id", fresh.ID).where("meta_key", "_wp_old_slug").first().meta_value == "our-new-office-is-open-2"
+          - sticky_opt.first().option_value == "a:2:{i:0;i:11;i:1;i:" + fresh.ID + ";}"
+
+      - step: It is rescheduled for Christmas Eve, which makes it scheduled
+        do:
+          action: post_save
+          args: { id: $fresh, intent: update, post_status: publish, date: "2026-12-24 09:00:00" }
+        assert:
+          - result.message == "scheduled"
+          - fresh.post_status == "future"
+          - fresh.post_date == "2026-12-24 09:00:00"
+          - fresh.post_date_gmt == "2026-12-24 09:00:00"
+          - uncat.count == 1
+          - city_break.count == 1
+          - table("postmeta").where("post_id", fresh.ID).where("meta_key", "_wp_old_date").count() == 0
+
+      - step: Next day the draft is saved again and its date floats to now
+        clock: +1d
+        do:
+          action: post_save
+          args: { id: 12, intent: draft, post_title: "Draft idea v2" }
+        assert:
+          - result.message == "draft_updated"
+          - idea.post_status == "draft"
+          - idea.post_title == "Draft idea v2"
+          - idea.post_name == ""
+          - idea.post_date == "2026-12-09 11:00:00"
+          - idea.post_date_gmt == "0000-00-00 00:00:00"
+          - table("term_relationship").where("object_id", 12).where("term_taxonomy_id", 1).count() == 1
+
+  empty-post:
+    steps:
+      - step: Publishing with no title, content or excerpt is refused
+        do:
+          action: post_save
+          args: { id: $fresh, intent: publish, post_title: "", post_content: "", post_excerpt: "" }
+        fails: "Content, title, and excerpt are empty."
+
+  private-visibility:
+    steps:
+      - step: Publishing privately clears the password and the sticky flag
+        do:
+          action: post_save
+          args: { id: $fresh, intent: publish, post_title: "Staff only", post_content: "x", visibility: private,
+                  post_password: "secret", sticky: true, category_ids: "3", tags: "" }
+        assert:
+          - fresh.post_status == "private"
+          - fresh.post_password == ""
+          - fresh.post_name == "staff-only"
+          - sticky_opt.first().option_value == "a:1:{i:0;i:11;}"
+          - news.count == 1
+          - result.message == "published"
+
+  invalid-date:
+    steps:
+      - step: A 31st of February is refused
+        do:
+          action: post_save
+          args: { id: $fresh, intent: publish, post_title: "Dated", date: "2026-02-31 10:00:00" }
+        fails: "Invalid date."
+
+  time-zone:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T10:00:00Z
+    steps:
+      - step: With the site two hours ahead of UTC, Add New uses local time
+        before: |
+          set("option", 3, #{ option_value: "2" });
+        do: { action: post_new }
+        assert:
+          - table("post").get(result.id).post_date == "2026-12-08 12:00:00"
+          - table("post").get(result.id).post_date_gmt == "0000-00-00 00:00:00"
+        vars:
+          local_post: { record: post, from: result.id }
+      - step: Publishing for 12:30 local is half an hour ahead, so it is scheduled at 10:30 UTC
+        do:
+          action: post_save
+          args: { id: $local_post, intent: publish, post_title: "Lunch", post_content: "x", date: "2026-12-08 12:30:00" }
+        assert:
+          - local_post.post_status == "future"
+          - local_post.post_date == "2026-12-08 12:30:00"
+          - local_post.post_date_gmt == "2026-12-08 10:30:00"
+          - local_post.post_modified == "2026-12-08 12:00:00"
+          - local_post.post_modified_gmt == "2026-12-08 10:00:00"
+      - step: With a five and a half hour offset, a draft's floating date follows it
+        before: |
+          set("option", 3, #{ option_value: "5.5" });
+        do:
+          action: post_save
+          args: { id: 12, intent: draft }
+        assert:
+          - idea.post_date == "2026-12-08 15:30:00"
+          - idea.post_date_gmt == "0000-00-00 00:00:00"
+
+  quick-edit:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T10:00:00Z
+    steps:
+      - step: Quick Edit renames a post, takes a used slug, moves it to Ed and clears its tags
+        do:
+          action: post_quick_edit
+          args: { id: 16, post_title: "Hello again", post_name: "our-new-office-is-open", date: "2026-11-01 09:00:00",
+                  post_author: 2, post_password: "", private: false, category_ids: "", tags: "",
+                  allow_comments: false, allow_pings: false, post_status: publish, sticky: false }
+        assert:
+          - hello.post_title == "Hello again"
+          - hello.post_name == "our-new-office-is-open-2"
+          - hello.post_author == 2
+          - hello.comment_status == "closed"
+          - hello.ping_status == "closed"
+          - hello.post_date == "2026-11-01 09:00:00"
+          - hello.post_content == "Welcome"
+          - table("postmeta").where("post_id", 16).where("meta_key", "_wp_old_slug").first().meta_value == "hello-world"
+          - table("postmeta").where("post_id", 16).where("meta_key", "_edit_last").first().meta_value == "1"
+          - table("term_relationship").where("object_id", 16).where("term_taxonomy_id", 1).count() == 1
+          - table("term_relationship").where("object_id", 16).where("term_taxonomy_id", 13).count() == 0
+          - baking.count == 0
+          - uncat.count == 1
+      - step: A draft given a taken slug in Quick Edit gets a free one, as if published
+        do:
+          action: post_quick_edit
+          args: { id: 12, post_name: "our-new-office-is-open", post_status: draft }
+        assert:
+          - idea.post_status == "draft"
+          - idea.post_name == "our-new-office-is-open-3"
+      - step: Making the sticky post private with a password keeps neither
+        do:
+          action: post_quick_edit
+          args: { id: 11, private: true, post_password: "secret", sticky: true }
+        assert:
+          - office.post_status == "private"
+          - office.post_password == ""
+          - sticky_opt.first().option_value == "a:0:{}"
+          - news.count == 0
+          - city_break.count == 0
+        what_if: [quick-edit-trashed]
+
+  quick-edit-trashed:
+    steps:
+      - step: A trashed post can't be quick-edited
+        do:
+          action: post_quick_edit
+          args: { id: 13, post_title: "Back?" }
+        fails: "Sorry, you are not allowed to edit this item."
+
+  bulk-edit:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T10:00:00Z
+    steps:
+      - step: Bulk Edit ticks Food, leaves News indeterminate, adds a tag and closes comments; the trashed post is skipped
+        do:
+          action: post_bulk_edit
+          args: { ids: "11,15,13", category_ids: "5", indeterminate_category_ids: "3", tags: "baking",
+                  post_author: "-1", comment_status: closed, ping_status: "", post_status: "-1", sticky: "-1" }
+        assert:
+          - result.updated == 2
+          - result.skipped == 1
+          - table("term_relationship").where("object_id", 11).where("term_taxonomy_id", 3).count() == 1
+          - table("term_relationship").where("object_id", 11).where("term_taxonomy_id", 5).count() == 1
+          - table("term_relationship").where("object_id", 11).where("term_taxonomy_id", 10).count() == 1
+          - table("term_relationship").where("object_id", 11).where("term_taxonomy_id", 13).count() == 1
+          - table("term_relationship").where("object_id", 15).where("term_taxonomy_id", 5).count() == 1
+          - table("term_relationship").where("object_id", 15).where("term_taxonomy_id", 3).count() == 0
+          - table("term_relationship").where("object_id", 15).where("term_taxonomy_id", 13).count() == 1
+          - office.comment_status == "closed"
+          - soon.comment_status == "closed"
+          - office.ping_status == "open"
+          - office.post_status == "publish"
+          - soon.post_status == "future"
+          - food.count == 1
+          - baking.count == 2
+          - table("post").get(13).comment_status == "open"
+          - sticky_opt.first().option_value == "a:1:{i:0;i:11;}"
+      - step: Bulk publishing a draft dates it now and gives it a slug
+        do:
+          action: post_bulk_edit
+          args: { ids: "12", post_status: publish, sticky: sticky }
+        assert:
+          - idea.post_status == "publish"
+          - idea.post_name == "draft-idea"
+          - idea.post_date == "2026-12-08 10:00:00"
+          - idea.post_date_gmt == "2026-12-08 10:00:00"
+          - uncat.count == 2
+          - sticky_opt.first().option_value == "a:2:{i:0;i:11;i:1;i:12;}"
+          - table("postmeta").where("post_id", 12).where("meta_key", "_edit_last").first().meta_value == "1"
+        what_if: [bulk-nothing-selected]
+
+  bulk-nothing-selected:
+    steps:
+      - step: Bulk Edit with no posts is refused
+        do:
+          action: post_bulk_edit
+          args: { ids: "" }
+        fails: "Please select at least one item to perform this action on."
+
+  quick-draft:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T10:00:00Z
+    steps:
+      - step: Quick Draft saves a draft with a floating date and the default category
+        do:
+          action: quick_draft
+          args: { post_title: "  Idea for Friday ", content: "Line one\nLine two" }
+        assert:
+          - table("post").get(result.id).post_status == "draft"
+          - table("post").get(result.id).post_title == "Idea for Friday"
+          - table("post").get(result.id).post_content == "Line one\nLine two"
+          - table("post").get(result.id).post_name == ""
+          - table("post").get(result.id).post_date == "2026-12-08 10:00:00"
+          - table("post").get(result.id).post_date_gmt == "0000-00-00 00:00:00"
+          - table("post").get(result.id).guid == "http://localhost:8080/?p=" + result.id
+          - table("term_relationship").where("object_id", result.id).where("term_taxonomy_id", 1).count() == 1
+          - uncat.count == 1
+          - table("postmeta").where("post_id", result.id).where("meta_key", "_edit_last").first().meta_value == "1"
+          - demo_meta.where("meta_key", "wp_dashboard_quick_press_last_post_id").count() == 0
+        what_if: [quick-draft-empty]
+
+  quick-draft-empty:
+    steps:
+      - step: An empty Quick Draft is refused
+        do:
+          action: quick_draft
+          args: { post_title: " ", content: "" }
+        fails: "Cannot create a draft post with empty title and content."
+
+  screen-options:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T10:00:00Z
+    steps:
+      - step: With nothing saved the Posts list uses WordPress's defaults
+        do: { action: screen_options_get, args: { screen: edit-post } }
+        assert:
+          - result.per_page == 20
+          - result.hidden == ""
+          - result.mode == "list"
+      - step: The editor hides WordPress's default boxes when nothing is saved
+        do: { action: screen_options_get, args: { screen: post } }
+        assert:
+          - result.hidden.contains("postexcerpt")
+          - result.hidden.contains("slugdiv")
+          - result.hidden.contains("authordiv")
+          - result.layout == 2
+      - step: Seven per page, Tags and Comments hidden, extended view
+        do: { action: screen_options_save, args: { screen: edit-post, per_page: 7, hidden: "tags,comments", mode: excerpt } }
+        assert:
+          - demo_meta.where("meta_key", "edit_post_per_page").first().meta_value == "7"
+          - 'demo_meta.where("meta_key", "manageedit-postcolumnshidden").first().meta_value == "a:2:{i:0;s:4:\"tags\";i:1;s:8:\"comments\";}"'
+          - demo_meta.where("meta_key", "wp_user-settings").first().meta_value.contains("posts_list_mode=excerpt")
+          - demo_meta.where("meta_key", "wp_user-settings-time").first().meta_value == "1796724000"
+        what_if: [per-page-out-of-range]
+      - step: Reading them back gives the saved values
+        do: { action: screen_options_get, args: { screen: edit-post } }
+        assert:
+          - result.per_page == 7
+          - result.hidden == "tags,comments"
+          - result.mode == "excerpt"
+      - step: Showing every column again writes an empty list
+        do: { action: screen_options_save, args: { screen: edit-post, hidden: "" } }
+        assert:
+          - demo_meta.where("meta_key", "manageedit-postcolumnshidden").first().meta_value == "a:0:{}"
+          - demo_meta.where("meta_key", "manageedit-postcolumnshidden").count() == 1
+          - demo_meta.where("meta_key", "edit_post_per_page").first().meta_value == "7"
+
+  per-page-out-of-range:
+    steps:
+      - step: A thousand per page is refused
+        do: { action: screen_options_save, args: { screen: edit-post, per_page: 1000 } }
+        fails: "Enter a number from 1 to 999."

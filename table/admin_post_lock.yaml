@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Active edit locks (chunk 08, post-lock.md): one row per post whose `_edit_lock` ("time:user")
+# is younger than the 150 s window (wp_check_post_lock). ID is the post's id. Read-only; locks
+# are written by post_lock_take / post_lock_release and every save (wp::set_lock).
+datasource: wp
+title: Edit lock
+id_column: ID
+columns:
+  - { name: ID, label: Post, type: int, flags: [id] }
+  - { name: lock_user, label: User, type: int }
+  - { name: lock_name, label: Editing, type: string, flags: [title] }
+  - { name: lock_time, label: Since, type: int }
+mysql:
+  rhai: |
+    let inner = sql::select()
+        .from_as("wp_postmeta", "m")
+        .left_join("wp_users", "u", sql::expr("u.ID = CAST(SUBSTRING_INDEX(m.meta_value, ':', -1) AS UNSIGNED)"))
+        .expression(sql::expr("m.post_id").alias("ID"))
+        .expression(sql::expr("CAST(u.ID AS SIGNED)").alias("lock_user"))
+        .expression(sql::expr("u.display_name").alias("lock_name"))
+        .expression(sql::expr("CAST(SUBSTRING_INDEX(m.meta_value, ':', 1) AS SIGNED)").alias("lock_time"))
+        .where(sql::expr("m.meta_key = '_edit_lock' AND m.meta_value LIKE '%:%' AND u.ID IS NOT NULL"))
+        .where(sql::expr("CAST(SUBSTRING_INDEX(m.meta_value, ':', 1) AS UNSIGNED) > UNIX_TIMESTAMP() - 150"));
+    let q = sql::select().from_as(inner, "al");
+    for c in ["ID", "lock_user", "lock_name", "lock_time"] {
+        q = q.field(c);
+    }
+    q

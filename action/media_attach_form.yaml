@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for media_attach (page/media.yaml row action "Attach…").
+kind: form
+dialog:
+  title: "Attach “${row.post_title}” to existing content"
+  confirm_label: Select
+form:
+  fields:
+    - { name: ids, type: string, label: Attachment, default: "${row.ID}", readonly: true }
+    - { name: post_id, type: int, label: "Post or page (id)" }

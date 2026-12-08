@@ -1,0 +1,199 @@
+{
+  "admin_identity": [
+    {
+      "ID": 1,
+      "user_login": "demo",
+      "user_email": "demo@example.com",
+      "display_name": "demo",
+      "user_status": 0
+    }
+  ],
+  "option": [
+    {
+      "option_id": 1,
+      "option_name": "home",
+      "option_value": "http://localhost:8080",
+      "autoload": "on"
+    },
+    {
+      "option_id": 2,
+      "option_name": "siteurl",
+      "option_value": "http://localhost:8080",
+      "autoload": "on"
+    },
+    {
+      "option_id": 3,
+      "option_name": "gmt_offset",
+      "option_value": "0",
+      "autoload": "on"
+    }
+  ],
+  "user": [
+    {
+      "ID": 1,
+      "user_login": "demo",
+      "user_nicename": "demo",
+      "display_name": "demo",
+      "user_email": "demo@example.com"
+    }
+  ],
+  "post": [
+    {
+      "ID": 7,
+      "post_type": "wp_navigation",
+      "post_status": "publish",
+      "post_author": 1,
+      "post_title": "Navigation",
+      "post_name": "navigation",
+      "post_content": "<!-- wp:page-list /-->",
+      "post_excerpt": "",
+      "post_parent": 0,
+      "comment_status": "closed",
+      "ping_status": "closed",
+      "guid": "http://localhost:8080/?p=7",
+      "post_date": "2026-12-08 02:30:11",
+      "post_date_gmt": "2026-12-08 02:30:11",
+      "post_modified": "2026-12-08 02:30:11",
+      "post_modified_gmt": "2026-12-08 02:30:11",
+      "post_password": "",
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "",
+      "menu_order": 0,
+      "comment_count": 0
+    },
+    {
+      "ID": 8,
+      "post_type": "wp_navigation",
+      "post_status": "publish",
+      "post_author": 1,
+      "post_title": "Footer links",
+      "post_name": "footer-links",
+      "post_content": "<!-- wp:navigation-link {\"label\":\"Blog\",\"type\":\"page\",\"description\":\"Our news\",\"id\":34,\"url\":\"http://localhost:8080/?page_id=34\",\"kind\":\"post-type\",\"className\":\"is-style-bold\"} /-->\n\n<!-- wp:search {\"label\":\"Search\",\"buttonText\":\"Search\"} /-->",
+      "post_excerpt": "",
+      "post_parent": 0,
+      "comment_status": "closed",
+      "ping_status": "closed",
+      "guid": "http://localhost:8080/?p=8",
+      "post_date": "2026-12-01 10:00:00",
+      "post_date_gmt": "2026-12-01 10:00:00",
+      "post_modified": "2026-12-01 10:00:00",
+      "post_modified_gmt": "2026-12-01 10:00:00",
+      "post_password": "",
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "",
+      "menu_order": 0,
+      "comment_count": 0
+    },
+    {
+      "ID": 9,
+      "post_type": "revision",
+      "post_status": "inherit",
+      "post_author": 1,
+      "post_title": "Footer links",
+      "post_name": "8-revision-v1",
+      "post_content": "",
+      "post_excerpt": "",
+      "post_parent": 8,
+      "comment_status": "closed",
+      "ping_status": "closed",
+      "guid": "http://localhost:8080/?p=9",
+      "post_date": "2026-12-01 09:00:00",
+      "post_date_gmt": "2026-12-01 09:00:00",
+      "post_modified": "2026-12-01 09:00:00",
+      "post_modified_gmt": "2026-12-01 09:00:00",
+      "post_password": "",
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "",
+      "menu_order": 0,
+      "comment_count": 0
+    },
+    {
+      "ID": 20,
+      "post_type": "post",
+      "post_status": "publish",
+      "post_author": 1,
+      "post_title": "Hello",
+      "post_name": "hello",
+      "post_content": "Hi",
+      "post_excerpt": "",
+      "post_parent": 0,
+      "comment_status": "open",
+      "ping_status": "open",
+      "guid": "http://localhost:8080/?p=20",
+      "post_date": "2026-12-01 09:00:00",
+      "post_date_gmt": "2026-12-01 09:00:00",
+      "post_modified": "2026-12-01 09:00:00",
+      "post_modified_gmt": "2026-12-01 09:00:00",
+      "post_password": "",
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "",
+      "menu_order": 0,
+      "comment_count": 0
+    },
+    {
+      "ID": 34,
+      "post_type": "page",
+      "post_status": "publish",
+      "post_author": 1,
+      "post_title": "About",
+      "post_name": "about",
+      "post_content": "About us",
+      "post_excerpt": "",
+      "post_parent": 0,
+      "comment_status": "closed",
+      "ping_status": "closed",
+      "guid": "http://localhost:8080/?page_id=34",
+      "post_date": "2026-12-01 09:00:00",
+      "post_date_gmt": "2026-12-01 09:00:00",
+      "post_modified": "2026-12-01 09:00:00",
+      "post_modified_gmt": "2026-12-01 09:00:00",
+      "post_password": "",
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "",
+      "menu_order": 1,
+      "comment_count": 0
+    }
+  ],
+  "term": [
+    {
+      "term_id": 3,
+      "name": "News",
+      "slug": "news",
+      "term_group": 0
+    },
+    {
+      "term_id": 10,
+      "name": "city break",
+      "slug": "city-break",
+      "term_group": 0
+    }
+  ],
+  "term_taxonomy": [
+    {
+      "term_taxonomy_id": 3,
+      "term_id": 3,
+      "taxonomy": "category",
+      "description": "",
+      "parent": 0,
+      "count": 1
+    },
+    {
+      "term_taxonomy_id": 10,
+      "term_id": 10,
+      "taxonomy": "post_tag",
+      "description": "",
+      "parent": 0,
+      "count": 0
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+type: cmd
+description: >-
+  The uploads folder (data/uploads, WordPress's wp-content/uploads) and ImageMagick, through
+  scripts/wp-uploads in the composer's `magick` service (table upload_run). Without the service (the published server) it runs from the project root
+  with `magick` from PATH. Spec: chunk 03 notes/storage.md.
+command: ./scripts/wp-uploads
+run_in: { service: magick }

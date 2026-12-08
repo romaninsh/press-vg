@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Save Screen Options for one screen (set_screen_options, wp_ajax_hidden_columns, the
+# wp_user-settings string). Only the keys given are written. Spec: notes/screen-options.md.
+kind: script
+label: Save screen options
+atomic: true
+params:
+  screen: { type: string, label: "Screen (edit-post, edit-page, edit-comments, edit-category, edit-post_tag, post, page, users, upload)" }
+  per_page: { type: int, label: Number of items per page, required: false }
+  hidden: { type: string, label: "Hidden columns or boxes, comma-separated", required: false }
+  mode: { type: string, label: "View mode (list, excerpt)", required: false }
+  layout: { type: int, label: "Layout (1 or 2 columns)", required: false }
+returns:
+  saved: { type: bool }
+body: |
+  import "wp" as wp;
+  import "php_serialize" as php;
+  let db = #{ usermeta: table("usermeta") };
+  let uid = if session.is_desktop() { 1 } else { session.user_id };
+  let screen = args.screen ?? "";
+  let per_key = switch screen { "edit-post" => "edit_post_per_page", "edit-category" => "edit_category_per_page",
+                                "edit-post_tag" => "edit_post_tag_per_page", "edit-page" => "edit_page_per_page",
+                                "edit-comments" => "edit_comments_per_page", "users" => "users_per_page", "upload" => "upload_per_page", "post" => "", "page" => "", _ => () };
+  let editor = screen == "post" || screen == "page";
+  if per_key == () { fail("Unknown screen"); }
+  if args.per_page != () && per_key != "" {
+    let n = parse_int(`${args.per_page}`);
+    if n < 1 || n > 999 { fail("Enter a number from 1 to 999."); }
+    wp::set_user_meta(db, uid, per_key, `${n}`);
+  }
+  if args.hidden != () {
+    let list = [];
+    for part in `${args.hidden}`.split(",") { let p = part; p.trim(); if p != "" && !list.contains(p) { list.push(p); } }
+    let key = if editor { `metaboxhidden_${screen}` } else { `manage${screen}columnshidden` };
+    wp::set_user_meta(db, uid, key, php::serialize(list));
+  }
+  if args.mode != () && screen == "edit-post" {
+    let mode = if args.mode == "excerpt" { "excerpt" } else { "list" };
+    let old = wp::user_meta(db, uid, "wp_user-settings");
+    let pairs = [];
+    let found = false;
+    if old != () && `${old}` != "" {
+      for pair in `${old}`.split("&") {
+        if pair == "" { continue; }
+        if pair.starts_with("posts_list_mode=") { pairs.push(`posts_list_mode=${mode}`); found = true; }
+        else { pairs.push(pair); }
+      }
+    }
+    if !found { pairs.push(`posts_list_mode=${mode}`); }
+    let s = "";
+    for p in pairs { if s != "" { s += "&"; } s += p; }
+    wp::set_user_meta(db, uid, "wp_user-settings", s);
+    wp::set_user_meta(db, uid, "wp_user-settings-time", now().format("%s"));
+  }
+  if args.mode != () && screen == "upload" {
+    wp::set_user_meta(db, uid, "wp_media_library_mode", if args.mode == "list" { "list" } else { "grid" });
+  }
+  if args.layout != () && editor {
+    let l = parse_int(`${args.layout}`);
+    if l != 1 && l != 2 { fail("Choose 1 or 2 columns."); }
+    wp::set_user_meta(db, uid, `screen_layout_${screen}`, `${l}`);
+  }
+  #{ saved: true }

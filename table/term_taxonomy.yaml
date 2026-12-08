@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A term in one taxonomy (category, post_tag, nav_menu, ...). Posts link to this, not to the term.
+datasource: wp
+title: Term taxonomy
+table: wp_term_taxonomy
+columns:
+  - { name: term_taxonomy_id, label: "#", type: int, flags: [id, auto] }
+  - { name: term_id, label: Term, type: int, flags: [mandatory], references: term }
+  - { name: term.name, label: Name, type: string, flags: [title] }
+  - { name: taxonomy, label: Taxonomy, type: string, flags: [mandatory, searchable] }
+  - { name: description, label: Description, type: string }
+  - { name: parent, label: Parent term, type: int }
+  - { name: count, label: Count, type: int }
+references:
+  objects: { table: term_relationship, kind: has_many, foreign_key: term_taxonomy_id }

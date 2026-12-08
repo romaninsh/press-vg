@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The legacy blogroll (Links Manager is hidden in core, but the table is part of the schema).
+datasource: wp
+title: Link
+table: wp_links
+columns:
+  - { name: link_id, label: "#", type: int, flags: [id, auto] }
+  - { name: link_name, label: Name, type: string, flags: [title, mandatory, searchable] }
+  - { name: link_url, label: URL, type: string, flags: [searchable] }
+  - { name: link_image, label: Image, type: string }
+  - { name: link_target, label: Target, type: string }
+  - { name: link_description, label: Description, type: string }
+  - { name: link_visible, label: Visible, type: string, default: Y, enum: [Y, N] }
+  - { name: link_owner, label: Owner, type: int, references: user }
+  - { name: link_rating, label: Rating, type: int }
+  - { name: link_updated, label: Updated, type: timestamp, time_precision: minutes }
+  - { name: link_rel, label: Rel, type: string }
+  - { name: link_notes, label: Notes, type: string }
+  - { name: link_rss, label: RSS, type: string }

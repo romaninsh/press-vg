@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for quick_draft (posts page toolbar "Quick Draft…").
+kind: form
+dialog:
+  title: Quick Draft
+  confirm_label: Save Draft
+form:
+  fields:
+    - { name: post_title, type: string, label: Title, required: false }
+    - { name: content, type: string, label: Content, multiline: true, required: false }

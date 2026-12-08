@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Discussion Settings: Save Changes. Checkboxes store "1" / "" (WordPress's unticked value),
+# pings and comments on new posts "open" / "closed", key lists one word per line. "Anyone posts
+# a note", Maximum Rating and Default Avatar are not on the screen and keep their values.
+# Spec: agents/chunks/06-settings/notes/settings-discussion.md.
+kind: script
+label: Save Discussion Settings
+atomic: true
+params:
+  default_pingback_flag: { type: bool, label: Attempt to notify any blogs linked to from the post, required: false }
+  ping_open: { type: bool, label: Allow link notifications from other blogs on new posts, required: false }
+  comments_open: { type: bool, label: Allow people to submit comments on new posts, required: false }
+  require_name_email: { type: bool, label: Comment author must fill out name and email, required: false }
+  comment_registration: { type: bool, label: Users must be registered and logged in to comment, required: false }
+  close_comments_for_old_posts: { type: bool, label: Automatically close comments on old posts, required: false }
+  close_comments_days_old: { type: int, label: Days, required: false }
+  show_comments_cookies_opt_in: { type: bool, label: Show comments cookies opt-in checkbox, required: false }
+  thread_comments: { type: bool, label: Enable threaded (nested) comments, required: false }
+  thread_comments_depth: { type: int, label: "Levels deep (2-10)", required: false }
+  page_comments: { type: bool, label: Break comments into pages, required: false }
+  comments_per_page: { type: int, label: Top level comments per page, required: false }
+  default_comments_page: { type: string, label: "Page displayed by default (newest, oldest)", required: false }
+  comment_order: { type: string, label: "Comments at the top of each page (asc, desc)", required: false }
+  comments_notify: { type: bool, label: Email me whenever anyone posts a comment, required: false }
+  moderation_notify: { type: bool, label: Email me whenever a comment is held for moderation, required: false }
+  comment_moderation: { type: bool, label: Comment must be manually approved, required: false }
+  comment_previously_approved: { type: bool, label: Comment author must have a previously approved comment, required: false }
+  comment_max_links: { type: int, label: Hold a comment if it contains this many links, required: false }
+  moderation_keys: { type: string, label: Comment Moderation words, required: false }
+  disallowed_keys: { type: string, label: Disallowed Comment Keys, required: false }
+  show_avatars: { type: bool, label: Show Avatars, required: false }
+returns:
+  saved: { type: bool }
+body: |
+  import "wp" as wp;
+  import "wp_options" as wo;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  wo::require_manage_options(who.caps);
+  let options = table("option");
+  let depth = if args.thread_comments_depth == () { 5 } else { wo::absint(args.thread_comments_depth) };
+  if depth < 2 || depth > 10 { fail("Invalid value."); }
+  let page_shown = wp::text(args.default_comments_page ?? "newest");
+  if page_shown != "newest" && page_shown != "oldest" { fail("Invalid value."); }
+  let order = wp::text(args.comment_order ?? "asc");
+  if order != "asc" && order != "desc" { fail("Invalid value."); }
+  let cb = |v| wo::checkbox(v);
+  // WordPress's order (allow-list `discussion`)
+  wo::set(options, "default_pingback_flag", cb.call(args.default_pingback_flag));
+  wo::set(options, "default_ping_status", if args.ping_open == true { "open" } else { "closed" });
+  wo::set(options, "default_comment_status", if args.comments_open == true { "open" } else { "closed" });
+  wo::set(options, "comments_notify", cb.call(args.comments_notify));
+  wo::set(options, "moderation_notify", cb.call(args.moderation_notify));
+  wo::set(options, "comment_moderation", cb.call(args.comment_moderation));
+  wo::set(options, "require_name_email", cb.call(args.require_name_email));
+  wo::set(options, "comment_previously_approved", cb.call(args.comment_previously_approved));
+  wo::set(options, "comment_max_links", `${wo::absint(args.comment_max_links)}`);
+  wo::set_with(options, "moderation_keys", wo::lines(args.moderation_keys), "off");
+  wo::set_with(options, "disallowed_keys", wo::lines(args.disallowed_keys), "off");
+  wo::set(options, "show_avatars", cb.call(args.show_avatars));
+  wo::set(options, "close_comments_for_old_posts", cb.call(args.close_comments_for_old_posts));
+  wo::set(options, "close_comments_days_old", `${wo::absint(args.close_comments_days_old ?? 14)}`);
+  wo::set(options, "show_comments_cookies_opt_in", cb.call(args.show_comments_cookies_opt_in));
+  wo::set(options, "thread_comments", cb.call(args.thread_comments));
+  wo::set(options, "thread_comments_depth", `${depth}`);
+  wo::set(options, "page_comments", cb.call(args.page_comments));
+  wo::set(options, "comments_per_page", `${wo::absint(args.comments_per_page ?? 50)}`);
+  wo::set(options, "default_comments_page", page_shown);
+  wo::set(options, "comment_order", order);
+  wo::set(options, "comment_registration", cb.call(args.comment_registration));
+  #{ saved: true }

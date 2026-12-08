@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: wp
+title: User
+table: wp_users
+columns:
+  - { name: ID, label: "#", type: int, flags: [id, auto] }
+  - { name: user_login, label: Username, type: string, flags: [title, mandatory, searchable] }
+  - { name: user_pass, label: Password hash, type: string, flags: [hidden] }
+  - { name: user_nicename, label: Nicename, type: string }
+  - { name: user_email, label: Email, type: string, flags: [searchable] }
+  - { name: user_url, label: Website, type: string }
+  - { name: user_registered, label: Registered, type: timestamp, time_precision: minutes }
+  - { name: user_activation_key, label: Activation key, type: string, flags: [hidden] }
+  - { name: user_status, label: Status, type: int }
+  - { name: display_name, label: Display name, type: string, flags: [searchable] }
+references:
+  meta: { table: usermeta, kind: has_many, foreign_key: user_id }
+  posts: { table: post, kind: has_many, foreign_key: post_author }
+  comments: { table: comment, kind: has_many, foreign_key: user_id }

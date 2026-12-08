@@ -1,0 +1,694 @@
+{
+ "admin_identity": [
+  {
+   "ID": 1,
+   "user_login": "demo",
+   "user_email": "demo@example.com",
+   "display_name": "demo",
+   "user_status": 0
+  },
+  {
+   "ID": 2,
+   "user_login": "maria",
+   "user_email": "maria@example.com",
+   "display_name": "Maria Lopez",
+   "user_status": 0
+  }
+ ],
+ "option": [
+  {
+   "option_id": 2,
+   "option_name": "siteurl",
+   "option_value": "http://localhost:8080",
+   "autoload": "on"
+  },
+  {
+   "option_id": 3,
+   "option_name": "home",
+   "option_value": "http://localhost:8080",
+   "autoload": "on"
+  },
+  {
+   "option_id": 4,
+   "option_name": "blogname",
+   "option_value": "demo",
+   "autoload": "on"
+  },
+  {
+   "option_id": 5,
+   "option_name": "blogdescription",
+   "option_value": "",
+   "autoload": "on"
+  },
+  {
+   "option_id": 6,
+   "option_name": "users_can_register",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 7,
+   "option_name": "admin_email",
+   "option_value": "demo@example.com",
+   "autoload": "on"
+  },
+  {
+   "option_id": 8,
+   "option_name": "start_of_week",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 11,
+   "option_name": "require_name_email",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 12,
+   "option_name": "comments_notify",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 13,
+   "option_name": "posts_per_rss",
+   "option_value": "10",
+   "autoload": "on"
+  },
+  {
+   "option_id": 14,
+   "option_name": "rss_use_excerpt",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 15,
+   "option_name": "mailserver_url",
+   "option_value": "mail.example.com",
+   "autoload": "on"
+  },
+  {
+   "option_id": 16,
+   "option_name": "mailserver_login",
+   "option_value": "login@example.com",
+   "autoload": "on"
+  },
+  {
+   "option_id": 18,
+   "option_name": "mailserver_port",
+   "option_value": "110",
+   "autoload": "on"
+  },
+  {
+   "option_id": 19,
+   "option_name": "default_category",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 20,
+   "option_name": "default_comment_status",
+   "option_value": "open",
+   "autoload": "on"
+  },
+  {
+   "option_id": 21,
+   "option_name": "default_ping_status",
+   "option_value": "open",
+   "autoload": "on"
+  },
+  {
+   "option_id": 22,
+   "option_name": "default_pingback_flag",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 23,
+   "option_name": "posts_per_page",
+   "option_value": "10",
+   "autoload": "on"
+  },
+  {
+   "option_id": 24,
+   "option_name": "date_format",
+   "option_value": "F j, Y",
+   "autoload": "on"
+  },
+  {
+   "option_id": 25,
+   "option_name": "time_format",
+   "option_value": "g:i a",
+   "autoload": "on"
+  },
+  {
+   "option_id": 27,
+   "option_name": "comment_moderation",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 28,
+   "option_name": "moderation_notify",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 29,
+   "option_name": "permalink_structure",
+   "option_value": "",
+   "autoload": "on"
+  },
+  {
+   "option_id": 30,
+   "option_name": "rewrite_rules",
+   "option_value": "a:1:{s:11:\"^wp-json/?$\";s:22:\"index.php?rest_route=/\";}",
+   "autoload": "on"
+  },
+  {
+   "option_id": 33,
+   "option_name": "moderation_keys",
+   "option_value": "",
+   "autoload": "off"
+  },
+  {
+   "option_id": 35,
+   "option_name": "category_base",
+   "option_value": "",
+   "autoload": "on"
+  },
+  {
+   "option_id": 36,
+   "option_name": "ping_sites",
+   "option_value": "https://rpc.pingomatic.com/",
+   "autoload": "on"
+  },
+  {
+   "option_id": 37,
+   "option_name": "comment_max_links",
+   "option_value": "2",
+   "autoload": "on"
+  },
+  {
+   "option_id": 38,
+   "option_name": "gmt_offset",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 39,
+   "option_name": "default_email_category",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 43,
+   "option_name": "comment_registration",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 46,
+   "option_name": "default_role",
+   "option_value": "subscriber",
+   "autoload": "on"
+  },
+  {
+   "option_id": 48,
+   "option_name": "uploads_use_yearmonth_folders",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 50,
+   "option_name": "blog_public",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 51,
+   "option_name": "default_link_category",
+   "option_value": "2",
+   "autoload": "on"
+  },
+  {
+   "option_id": 52,
+   "option_name": "show_on_front",
+   "option_value": "posts",
+   "autoload": "on"
+  },
+  {
+   "option_id": 53,
+   "option_name": "tag_base",
+   "option_value": "",
+   "autoload": "on"
+  },
+  {
+   "option_id": 54,
+   "option_name": "show_avatars",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 55,
+   "option_name": "avatar_rating",
+   "option_value": "G",
+   "autoload": "on"
+  },
+  {
+   "option_id": 57,
+   "option_name": "thumbnail_size_w",
+   "option_value": "150",
+   "autoload": "on"
+  },
+  {
+   "option_id": 58,
+   "option_name": "thumbnail_size_h",
+   "option_value": "150",
+   "autoload": "on"
+  },
+  {
+   "option_id": 59,
+   "option_name": "thumbnail_crop",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 60,
+   "option_name": "medium_size_w",
+   "option_value": "300",
+   "autoload": "on"
+  },
+  {
+   "option_id": 61,
+   "option_name": "medium_size_h",
+   "option_value": "300",
+   "autoload": "on"
+  },
+  {
+   "option_id": 62,
+   "option_name": "avatar_default",
+   "option_value": "mystery",
+   "autoload": "on"
+  },
+  {
+   "option_id": 63,
+   "option_name": "large_size_w",
+   "option_value": "1024",
+   "autoload": "on"
+  },
+  {
+   "option_id": 64,
+   "option_name": "large_size_h",
+   "option_value": "1024",
+   "autoload": "on"
+  },
+  {
+   "option_id": 65,
+   "option_name": "image_default_link_type",
+   "option_value": "none",
+   "autoload": "on"
+  },
+  {
+   "option_id": 66,
+   "option_name": "image_default_size",
+   "option_value": "",
+   "autoload": "on"
+  },
+  {
+   "option_id": 67,
+   "option_name": "image_default_align",
+   "option_value": "",
+   "autoload": "on"
+  },
+  {
+   "option_id": 68,
+   "option_name": "close_comments_for_old_posts",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 69,
+   "option_name": "close_comments_days_old",
+   "option_value": "14",
+   "autoload": "on"
+  },
+  {
+   "option_id": 70,
+   "option_name": "thread_comments",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 71,
+   "option_name": "thread_comments_depth",
+   "option_value": "5",
+   "autoload": "on"
+  },
+  {
+   "option_id": 72,
+   "option_name": "page_comments",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 73,
+   "option_name": "comments_per_page",
+   "option_value": "50",
+   "autoload": "on"
+  },
+  {
+   "option_id": 74,
+   "option_name": "default_comments_page",
+   "option_value": "newest",
+   "autoload": "on"
+  },
+  {
+   "option_id": 75,
+   "option_name": "comment_order",
+   "option_value": "asc",
+   "autoload": "on"
+  },
+  {
+   "option_id": 81,
+   "option_name": "timezone_string",
+   "option_value": "",
+   "autoload": "on"
+  },
+  {
+   "option_id": 82,
+   "option_name": "page_for_posts",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 83,
+   "option_name": "page_on_front",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 84,
+   "option_name": "default_post_format",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 90,
+   "option_name": "wp_page_for_privacy_policy",
+   "option_value": "3",
+   "autoload": "on"
+  },
+  {
+   "option_id": 91,
+   "option_name": "show_comments_cookies_opt_in",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 93,
+   "option_name": "disallowed_keys",
+   "option_value": "",
+   "autoload": "off"
+  },
+  {
+   "option_id": 94,
+   "option_name": "comment_previously_approved",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 101,
+   "option_name": "wp_notes_notify",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 103,
+   "option_name": "wp_user_roles",
+   "option_value": "a:5:{s:13:\"administrator\";a:2:{s:4:\"name\";s:13:\"Administrator\";s:12:\"capabilities\";a:61:{s:13:\"switch_themes\";b:1;s:11:\"edit_themes\";b:1;s:16:\"activate_plugins\";b:1;s:12:\"edit_plugins\";b:1;s:10:\"edit_users\";b:1;s:10:\"edit_files\";b:1;s:14:\"manage_options\";b:1;s:17:\"moderate_comments\";b:1;s:17:\"manage_categories\";b:1;s:12:\"manage_links\";b:1;s:12:\"upload_files\";b:1;s:6:\"import\";b:1;s:15:\"unfiltered_html\";b:1;s:10:\"edit_posts\";b:1;s:17:\"edit_others_posts\";b:1;s:20:\"edit_published_posts\";b:1;s:13:\"publish_posts\";b:1;s:10:\"edit_pages\";b:1;s:4:\"read\";b:1;s:8:\"level_10\";b:1;s:7:\"level_9\";b:1;s:7:\"level_8\";b:1;s:7:\"level_7\";b:1;s:7:\"level_6\";b:1;s:7:\"level_5\";b:1;s:7:\"level_4\";b:1;s:7:\"level_3\";b:1;s:7:\"level_2\";b:1;s:7:\"level_1\";b:1;s:7:\"level_0\";b:1;s:17:\"edit_others_pages\";b:1;s:20:\"edit_published_pages\";b:1;s:13:\"publish_pages\";b:1;s:12:\"delete_pages\";b:1;s:19:\"delete_others_pages\";b:1;s:22:\"delete_published_pages\";b:1;s:12:\"delete_posts\";b:1;s:19:\"delete_others_posts\";b:1;s:22:\"delete_published_posts\";b:1;s:20:\"delete_private_posts\";b:1;s:18:\"edit_private_posts\";b:1;s:18:\"read_private_posts\";b:1;s:20:\"delete_private_pages\";b:1;s:18:\"edit_private_pages\";b:1;s:18:\"read_private_pages\";b:1;s:12:\"delete_users\";b:1;s:12:\"create_users\";b:1;s:17:\"unfiltered_upload\";b:1;s:14:\"edit_dashboard\";b:1;s:14:\"update_plugins\";b:1;s:14:\"delete_plugins\";b:1;s:15:\"install_plugins\";b:1;s:13:\"update_themes\";b:1;s:14:\"install_themes\";b:1;s:11:\"update_core\";b:1;s:10:\"list_users\";b:1;s:12:\"remove_users\";b:1;s:13:\"promote_users\";b:1;s:18:\"edit_theme_options\";b:1;s:13:\"delete_themes\";b:1;s:6:\"export\";b:1;}}s:6:\"editor\";a:2:{s:4:\"name\";s:6:\"Editor\";s:12:\"capabilities\";a:34:{s:17:\"moderate_comments\";b:1;s:17:\"manage_categories\";b:1;s:12:\"manage_links\";b:1;s:12:\"upload_files\";b:1;s:15:\"unfiltered_html\";b:1;s:10:\"edit_posts\";b:1;s:17:\"edit_others_posts\";b:1;s:20:\"edit_published_posts\";b:1;s:13:\"publish_posts\";b:1;s:10:\"edit_pages\";b:1;s:4:\"read\";b:1;s:7:\"level_7\";b:1;s:7:\"level_6\";b:1;s:7:\"level_5\";b:1;s:7:\"level_4\";b:1;s:7:\"level_3\";b:1;s:7:\"level_2\";b:1;s:7:\"level_1\";b:1;s:7:\"level_0\";b:1;s:17:\"edit_others_pages\";b:1;s:20:\"edit_published_pages\";b:1;s:13:\"publish_pages\";b:1;s:12:\"delete_pages\";b:1;s:19:\"delete_others_pages\";b:1;s:22:\"delete_published_pages\";b:1;s:12:\"delete_posts\";b:1;s:19:\"delete_others_posts\";b:1;s:22:\"delete_published_posts\";b:1;s:20:\"delete_private_posts\";b:1;s:18:\"edit_private_posts\";b:1;s:18:\"read_private_posts\";b:1;s:20:\"delete_private_pages\";b:1;s:18:\"edit_private_pages\";b:1;s:18:\"read_private_pages\";b:1;}}s:6:\"author\";a:2:{s:4:\"name\";s:6:\"Author\";s:12:\"capabilities\";a:10:{s:12:\"upload_files\";b:1;s:10:\"edit_posts\";b:1;s:20:\"edit_published_posts\";b:1;s:13:\"publish_posts\";b:1;s:4:\"read\";b:1;s:7:\"level_2\";b:1;s:7:\"level_1\";b:1;s:7:\"level_0\";b:1;s:12:\"delete_posts\";b:1;s:22:\"delete_published_posts\";b:1;}}s:11:\"contributor\";a:2:{s:4:\"name\";s:11:\"Contributor\";s:12:\"capabilities\";a:5:{s:10:\"edit_posts\";b:1;s:4:\"read\";b:1;s:7:\"level_1\";b:1;s:7:\"level_0\";b:1;s:12:\"delete_posts\";b:1;}}s:10:\"subscriber\";a:2:{s:4:\"name\";s:10:\"Subscriber\";s:12:\"capabilities\";a:2:{s:4:\"read\";b:1;s:7:\"level_0\";b:1;}}}",
+   "autoload": "on"
+  },
+  {
+   "option_id": 177,
+   "option_name": "WPLANG",
+   "option_value": "",
+   "autoload": "auto"
+  },
+  {
+   "option_id": 178,
+   "option_name": "new_admin_email",
+   "option_value": "demo@example.com",
+   "autoload": "auto"
+  },
+  {
+   "option_id": 180,
+   "option_name": "site_icon",
+   "option_value": "0",
+   "autoload": "auto"
+  }
+ ],
+ "post": [
+  {
+   "ID": 2,
+   "post_author": 1,
+   "post_type": "page",
+   "post_status": "publish",
+   "post_name": "sample-page",
+   "post_title": "Sample Page",
+   "post_date": "2026-12-08 02:27:42",
+   "post_date_gmt": "2026-12-08 02:27:42",
+   "post_modified": "2026-12-08 02:27:42",
+   "post_modified_gmt": "2026-12-08 02:27:42",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "closed",
+   "ping_status": "open",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 0,
+   "guid": "http://localhost:8080/?page_id=2"
+  },
+  {
+   "ID": 3,
+   "post_author": 1,
+   "post_type": "page",
+   "post_status": "draft",
+   "post_name": "privacy-policy",
+   "post_title": "Privacy Policy",
+   "post_date": "2026-12-08 02:27:42",
+   "post_date_gmt": "2026-12-08 02:27:42",
+   "post_modified": "2026-12-08 02:27:42",
+   "post_modified_gmt": "2026-12-08 02:27:42",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "closed",
+   "ping_status": "open",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 0,
+   "guid": "http://localhost:8080/?page_id=3"
+  },
+  {
+   "ID": 10,
+   "post_author": 3,
+   "post_type": "post",
+   "post_status": "publish",
+   "post_name": "a-weekend-in-lisbon",
+   "post_title": "A weekend in Lisbon",
+   "post_date": "2026-12-06 02:37:03",
+   "post_date_gmt": "2026-12-06 02:37:03",
+   "post_modified": "2026-12-08 02:48:07",
+   "post_modified_gmt": "2026-12-08 02:48:07",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "open",
+   "ping_status": "open",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 4,
+   "guid": "http://localhost:8080/?p=10"
+  },
+  {
+   "ID": 34,
+   "post_author": 0,
+   "post_type": "page",
+   "post_status": "publish",
+   "post_name": "about",
+   "post_title": "About",
+   "post_date": "2026-12-08 02:37:03",
+   "post_date_gmt": "2026-12-08 02:37:03",
+   "post_modified": "2026-12-08 02:37:03",
+   "post_modified_gmt": "2026-12-08 02:37:03",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "closed",
+   "ping_status": "closed",
+   "post_parent": 0,
+   "menu_order": 1,
+   "post_mime_type": "",
+   "comment_count": 0,
+   "guid": "http://localhost:8080/?page_id=34"
+  },
+  {
+   "ID": 35,
+   "post_author": 0,
+   "post_type": "page",
+   "post_status": "publish",
+   "post_name": "our-team",
+   "post_title": "Our team",
+   "post_date": "2026-12-08 02:37:03",
+   "post_date_gmt": "2026-12-08 02:37:03",
+   "post_modified": "2026-12-08 02:37:03",
+   "post_modified_gmt": "2026-12-08 02:37:03",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "closed",
+   "ping_status": "closed",
+   "post_parent": 34,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 0,
+   "guid": "http://localhost:8080/?page_id=35"
+  },
+  {
+   "ID": 36,
+   "post_author": 0,
+   "post_type": "page",
+   "post_status": "publish",
+   "post_name": "history",
+   "post_title": "History",
+   "post_date": "2026-12-08 02:37:03",
+   "post_date_gmt": "2026-12-08 02:37:03",
+   "post_modified": "2026-12-08 02:37:03",
+   "post_modified_gmt": "2026-12-08 02:37:03",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "closed",
+   "ping_status": "closed",
+   "post_parent": 34,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 0,
+   "guid": "http://localhost:8080/?page_id=36"
+  },
+  {
+   "ID": 37,
+   "post_author": 0,
+   "post_type": "page",
+   "post_status": "publish",
+   "post_name": "contact",
+   "post_title": "Contact",
+   "post_date": "2026-12-08 02:37:03",
+   "post_date_gmt": "2026-12-08 02:37:03",
+   "post_modified": "2026-12-08 02:37:03",
+   "post_modified_gmt": "2026-12-08 02:37:03",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "closed",
+   "ping_status": "closed",
+   "post_parent": 0,
+   "menu_order": 3,
+   "post_mime_type": "",
+   "comment_count": 0,
+   "guid": "http://localhost:8080/?page_id=37"
+  },
+  {
+   "ID": 9401,
+   "post_author": 1,
+   "post_type": "page",
+   "post_status": "draft",
+   "post_name": "",
+   "post_title": "Careers draft",
+   "post_date": "2026-12-08 02:27:42",
+   "post_date_gmt": "2026-12-08 02:27:42",
+   "post_modified": "2026-12-08 02:27:42",
+   "post_modified_gmt": "2026-12-08 02:27:42",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "closed",
+   "ping_status": "open",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 0,
+   "guid": "http://localhost:8080/?page_id=9401"
+  }
+ ],
+ "term_taxonomy": [
+  {
+   "term_taxonomy_id": 1,
+   "term_id": 1,
+   "taxonomy": "category",
+   "description": "",
+   "parent": 0,
+   "count": 5
+  },
+  {
+   "term_taxonomy_id": 7,
+   "term_id": 7,
+   "taxonomy": "category",
+   "description": "",
+   "parent": 0,
+   "count": 3
+  },
+  {
+   "term_taxonomy_id": 22,
+   "term_id": 22,
+   "taxonomy": "post_tag",
+   "description": "",
+   "parent": 0,
+   "count": 1
+  }
+ ],
+ "admin_timezone": [
+  {
+   "name": "UTC"
+  },
+  {
+   "name": "Europe/Berlin"
+  },
+  {
+   "name": "America/New_York"
+  },
+  {
+   "name": "Asia/Kolkata"
+  }
+ ]
+}

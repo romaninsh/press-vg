@@ -1,0 +1,109 @@
+# yaml-language-server: $schema=./api-schema-1.json
+# The public site (chunk 07, notes/site-api.md). Visitors don't sign in: `auth: none` for this
+# API only (never `session: { anonymous: true }`, which would open the admin API too).
+# Every entity is a read-only `site_*` query table that already holds the public condition
+# (published, not protected, approved) and only public columns: never emails, IPs, passwords,
+# logins or raw options. Visitors write only through the two rate-limited actions.
+title: Public site
+entities:
+  - name: settings
+    observe: site_settings
+    read_only: true
+    params:
+      columns: [blogname, blogdescription, home, siteurl, show_on_front, page_on_front, page_for_posts,
+                posts_per_page, permalink_structure, category_base, tag_base, date_format, time_format,
+                gmt_offset, timezone_string, start_of_week, default_comment_status, comment_registration,
+                require_name_email, close_comments_for_old_posts, close_comments_days_old, thread_comments,
+                thread_comments_depth, page_comments, comments_per_page, default_comments_page, comment_order,
+                show_comments_cookies_opt_in, show_avatars, wp_attachment_pages_enabled, sticky_ids, site_icon,
+                default_category]
+    api: { load: instant, refresh: 60 }
+  - name: posts
+    observe: site_post
+    read_only: true
+    params:
+      columns: [post_title, post_name, post_date, post_date_gmt, post_modified, post_author, author_name,
+                author_nicename, content, excerpt, protected, comment_status, comments_open, comment_count,
+                sticky, thumbnail_id, categories, tags, category_tree_ids, tag_ids, year, month, day, haystack]
+      filter: [ID, post_name, post_author, year, month, day, sticky, category_tree_ids, tag_ids, haystack, post_date]
+      default_sort: -post_date
+    api: { sortable: [post_date, ID], refresh: 60 }
+  - name: pages
+    observe: site_page
+    read_only: true
+    params:
+      columns: [post_title, post_name, post_parent, menu_order, post_date, post_modified, post_author,
+                author_name, content, protected, comments_open, comment_count, thumbnail_id, template, haystack]
+      filter: [post_name, post_parent, haystack]
+      default_sort: menu_order
+    api: { load: instant, sortable: [menu_order, post_title, post_date], refresh: 60 }
+  - name: search_results
+    observe: site_search
+    read_only: true
+    params:
+      columns: [post_type, post_title, post_name, post_date, post_author, author_name, content, protected,
+                thumbnail_id, post_parent, haystack]
+      filter: [haystack]
+      default_sort: -post_date
+    api: { sortable: [post_date, ID], refresh: 60 }
+  - name: terms
+    observe: site_term
+    read_only: true
+    params:
+      columns: [term_id, name, slug, taxonomy, parent, description, count]
+      filter: [slug, taxonomy, parent]
+      default_sort: name
+    api: { load: instant, refresh: 60 }
+  - name: authors
+    observe: site_author
+    read_only: true
+    params:
+      columns: [display_name, user_nicename, description, posts]
+      filter: [user_nicename]
+      default_sort: display_name
+    api: { refresh: 60 }
+  - name: comments
+    observe: site_comment
+    read_only: true
+    params:
+      columns: [comment_post_ID, comment_parent, comment_author, comment_author_url, comment_date,
+                comment_content, comment_type, by_post_author]
+      filter: [comment_post_ID, comment_parent]
+      default_sort: comment_date
+    api: { sortable: [comment_date, comment_ID], refresh: 30 }
+  - name: attachments
+    observe: site_attachment
+    read_only: true
+    params:
+      columns: [post_title, post_excerpt, post_mime_type, post_parent, menu_order, file, alt, width, height, sizes]
+      filter: [ID, post_parent]
+      default_sort: menu_order
+    api: { sortable: [menu_order, ID], refresh: 60 }
+  - name: navigation
+    observe: site_navigation
+    read_only: true
+    params:
+      columns: [post_title, post_content]
+    api: { load: instant, refresh: 60 }
+  # chunk 11: the user's styles of the active theme (which style variation the site shows)
+  - name: global_styles
+    observe: site_global_styles
+    read_only: true
+    params:
+      columns: [post_content]
+    api: { load: instant, refresh: 60 }
+  - name: archive_months
+    observe: site_month
+    read_only: true
+    params:
+      columns: [month, posts]
+      default_sort: -month
+    api: { refresh: 60 }
+actions: [site_comment_submit, site_post_unlock]
+# Uploaded files, public as WordPress's uploads folder is (chunk 03 I1: the path's `/` are `~`).
+media:
+  /wp-content/uploads/: { table: upload_file_served, column: content, content_type: content_type, access: public, cache: 86400 }
+# One page loads its images at once (galleries): media requests count against this.
+rate_limit: { per_second: 50, burst: 200 }
+auth:
+  local: none

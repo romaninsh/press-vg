@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Dismiss on the Welcome panel (visible false) and the "Welcome" checkbox of the Dashboard's
+# Screen Options (wp_ajax_update_welcome_panel): show_welcome_panel "0" / "1", the row added
+# when missing. Only people who may edit theme options. Answers the dashboard_prefs_get map.
+# Spec: agents/chunks/10-dashboard/notes/welcome-panel.md.
+kind: script
+label: Welcome
+atomic: true
+params:
+  visible: { type: bool, label: Visible }
+returns:
+  hidden: { type: string }
+  closed: { type: string }
+  normal: { type: string }
+  side: { type: string }
+  column3: { type: string }
+  column4: { type: string }
+  welcome: { type: int }
+body: |
+  import "wp" as wp;
+  import "dashboard" as dash;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "edit_theme_options") { fail("Sorry, you are not allowed to do that."); }
+  let db = #{ usermeta: table("usermeta"), option: table("option"), user: table("user") };
+  wp::set_user_meta(db, who.me, "show_welcome_panel", if args.visible == true { "1" } else { "0" });
+  dash::prefs(db, who.me)

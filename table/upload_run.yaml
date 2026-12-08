@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One run of scripts/wp-uploads, read as a row: where("op", "probe"|"process"|"remove") plus the
+# op's own conditions (input, dir, plan, files). Only the media_* actions read it
+# (media_probe_file, media_process_file, media_remove_files); scenario tests stub those.
+# Spec: agents/chunks/03-media/notes/storage.md "The command".
+datasource: uploads
+title: Upload run
+columns:
+  - { name: id, type: string, flags: [id] }
+  - { name: op, type: string }
+  # inputs (conditions only; the answer leaves them out)
+  - { name: input, type: string }
+  - { name: dir, type: string }
+  - { name: plan, type: string }
+  - { name: paths, type: string }
+  - { name: format, type: string }
+  - { name: mime, type: string }
+  - { name: width, type: int }
+  - { name: height, type: int }
+  - { name: orientation, type: int }
+  - { name: magick, type: bool }
+  - { name: runner, type: string }
+  - { name: removed, type: int }
+  - { name: files, type: json }
+cmd:
+  rhai: |
+    let c = #{};
+    for x in conditions { c[x.field] = x.value; }
+    let op = c.op ?? "";
+    let argv = [];
+    if op == "probe" {
+      if c.input == () { return []; }
+      argv = ["probe", `${c.input}`];
+    } else if op == "process" {
+      if c.input == () || c.plan == () { return []; }
+      argv = ["process", `${c.input}`, `${c.dir ?? ""}`, `${c.plan}`];
+    } else if op == "remove" {
+      if c.paths == () { return []; }
+      argv = ["remove", `${c.paths}`];
+    } else {
+      return [];
+    }
+    for a in argv { if a.contains("..") { throw `not allowed: ${a}`; } }
+    let out = run(argv);
+    if out.exit_code != 0 { throw out.stderr; }
+    let row = parse_json(out.stdout);
+    // echo the inputs: the cmd safety net drops a row whose condition field differs
+    row.op = op;
+    for k in ["input", "dir", "plan", "paths"] { if c.contains(k) { row[k] = c[k]; } }
+    [row]

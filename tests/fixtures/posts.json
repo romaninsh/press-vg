@@ -1,0 +1,467 @@
+{
+  "admin_identity": [
+    { "ID": 0, "user_login": "scheduler", "user_email": "", "display_name": "Scheduler", "user_status": 0 },
+    { "ID": 1, "user_login": "demo", "user_email": "demo@example.com", "display_name": "demo", "user_status": 0 },
+    { "ID": 2, "user_login": "ed", "user_email": "ed@example.com", "display_name": "Ed Editor", "user_status": 0 }
+  ],
+  "option": [
+    {
+      "option_id": 1,
+      "option_name": "siteurl",
+      "option_value": "http://localhost:8080",
+      "autoload": "on"
+    },
+    {
+      "option_id": 2,
+      "option_name": "home",
+      "option_value": "http://localhost:8080",
+      "autoload": "on"
+    },
+    {
+      "option_id": 3,
+      "option_name": "gmt_offset",
+      "option_value": "0",
+      "autoload": "on"
+    },
+    {
+      "option_id": 4,
+      "option_name": "timezone_string",
+      "option_value": "",
+      "autoload": "on"
+    },
+    {
+      "option_id": 5,
+      "option_name": "default_category",
+      "option_value": "1",
+      "autoload": "on"
+    },
+    {
+      "option_id": 6,
+      "option_name": "sticky_posts",
+      "option_value": "a:1:{i:0;i:11;}",
+      "autoload": "on"
+    },
+    {
+      "option_id": 7,
+      "option_name": "default_comment_status",
+      "option_value": "open",
+      "autoload": "on"
+    },
+    {
+      "option_id": 8,
+      "option_name": "default_ping_status",
+      "option_value": "open",
+      "autoload": "on"
+    },
+    {
+      "option_id": 9,
+      "option_name": "permalink_structure",
+      "option_value": "",
+      "autoload": "on"
+    },
+    {
+      "option_id": 10,
+      "option_name": "date_format",
+      "option_value": "F j, Y",
+      "autoload": "on"
+    },
+    {
+      "option_id": 11,
+      "option_name": "time_format",
+      "option_value": "g:i a",
+      "autoload": "on"
+    }
+  ],
+  "user": [
+    {
+      "ID": 1,
+      "user_login": "demo",
+      "user_email": "demo@example.com",
+      "display_name": "demo",
+      "user_nicename": "demo",
+      "user_status": 0
+    },
+    {
+      "ID": 2,
+      "user_login": "ed",
+      "user_email": "ed@example.com",
+      "display_name": "Ed Editor",
+      "user_nicename": "ed",
+      "user_status": 0
+    }
+  ],
+  "usermeta": [
+    {
+      "umeta_id": 1,
+      "user_id": 1,
+      "meta_key": "wp_capabilities",
+      "meta_value": "a:1:{s:13:\"administrator\";b:1;}"
+    },
+    {
+      "umeta_id": 2,
+      "user_id": 2,
+      "meta_key": "wp_capabilities",
+      "meta_value": "a:1:{s:6:\"editor\";b:1;}"
+    }
+  ],
+  "term": [
+    {
+      "term_id": 1,
+      "name": "Uncategorized",
+      "slug": "uncategorized",
+      "term_group": 0
+    },
+    {
+      "term_id": 3,
+      "name": "News",
+      "slug": "news",
+      "term_group": 0
+    },
+    {
+      "term_id": 5,
+      "name": "Food",
+      "slug": "food",
+      "term_group": 0
+    },
+    {
+      "term_id": 8,
+      "name": "Recipes",
+      "slug": "recipes",
+      "term_group": 0
+    },
+    {
+      "term_id": 10,
+      "name": "city break",
+      "slug": "city-break",
+      "term_group": 0
+    },
+    {
+      "term_id": 13,
+      "name": "baking",
+      "slug": "baking",
+      "term_group": 0
+    }
+  ],
+  "term_taxonomy": [
+    {
+      "term_taxonomy_id": 1,
+      "term_id": 1,
+      "taxonomy": "category",
+      "description": "",
+      "parent": 0,
+      "count": 1
+    },
+    {
+      "term_taxonomy_id": 3,
+      "term_id": 3,
+      "taxonomy": "category",
+      "description": "",
+      "parent": 0,
+      "count": 1
+    },
+    {
+      "term_taxonomy_id": 5,
+      "term_id": 5,
+      "taxonomy": "category",
+      "description": "",
+      "parent": 0,
+      "count": 0
+    },
+    {
+      "term_taxonomy_id": 8,
+      "term_id": 8,
+      "taxonomy": "category",
+      "description": "Things we cooked",
+      "parent": 5,
+      "count": 0
+    },
+    {
+      "term_taxonomy_id": 10,
+      "term_id": 10,
+      "taxonomy": "post_tag",
+      "description": "",
+      "parent": 0,
+      "count": 1
+    },
+    {
+      "term_taxonomy_id": 13,
+      "term_id": 13,
+      "taxonomy": "post_tag",
+      "description": "",
+      "parent": 0,
+      "count": 1
+    }
+  ],
+  "term_relationship": [
+    {
+      "id": "11:3",
+      "object_id": 11,
+      "term_taxonomy_id": 3,
+      "term_order": 0
+    },
+    {
+      "id": "11:10",
+      "object_id": 11,
+      "term_taxonomy_id": 10,
+      "term_order": 0
+    },
+    {
+      "id": "12:1",
+      "object_id": 12,
+      "term_taxonomy_id": 1,
+      "term_order": 0
+    },
+    {
+      "id": "13:3",
+      "object_id": 13,
+      "term_taxonomy_id": 3,
+      "term_order": 0
+    },
+    {
+      "id": "15:5",
+      "object_id": 15,
+      "term_taxonomy_id": 5,
+      "term_order": 0
+    },
+    {
+      "id": "16:1",
+      "object_id": 16,
+      "term_taxonomy_id": 1,
+      "term_order": 0
+    },
+    {
+      "id": "16:13",
+      "object_id": 16,
+      "term_taxonomy_id": 13,
+      "term_order": 0
+    }
+  ],
+  "post": [
+    {
+      "ID": 11,
+      "post_type": "post",
+      "post_status": "publish",
+      "post_title": "Our new office is open",
+      "post_name": "our-new-office-is-open",
+      "post_author": 1,
+      "post_content": "<p>We moved.</p>",
+      "post_excerpt": "",
+      "post_password": "",
+      "post_parent": 0,
+      "menu_order": 0,
+      "comment_status": "open",
+      "ping_status": "open",
+      "comment_count": 1,
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "",
+      "post_date": "2026-12-01 09:00:00",
+      "post_date_gmt": "2026-12-01 09:00:00",
+      "post_modified": "2026-12-01 09:00:00",
+      "post_modified_gmt": "2026-12-01 09:00:00",
+      "guid": "http://localhost:8080/?p=11"
+    },
+    {
+      "ID": 12,
+      "post_type": "post",
+      "post_status": "draft",
+      "post_title": "Draft idea",
+      "post_name": "",
+      "post_author": 1,
+      "post_content": "Some idea",
+      "post_excerpt": "",
+      "post_password": "",
+      "post_parent": 0,
+      "menu_order": 0,
+      "comment_status": "open",
+      "ping_status": "open",
+      "comment_count": 0,
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "",
+      "post_date": "2026-12-02 10:00:00",
+      "post_date_gmt": "0000-00-00 00:00:00",
+      "post_modified": "2026-12-02 10:00:00",
+      "post_modified_gmt": "2026-12-02 10:00:00",
+      "guid": "http://localhost:8080/?p=12"
+    },
+    {
+      "ID": 13,
+      "post_type": "post",
+      "post_status": "trash",
+      "post_title": "Old news",
+      "post_name": "old-news__trashed",
+      "post_author": 1,
+      "post_content": "Old",
+      "post_excerpt": "",
+      "post_password": "",
+      "post_parent": 0,
+      "menu_order": 0,
+      "comment_status": "open",
+      "ping_status": "open",
+      "comment_count": 0,
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "",
+      "post_date": "2025-11-30 08:00:00",
+      "post_date_gmt": "2025-11-30 08:00:00",
+      "post_modified": "2025-12-01 00:00:00",
+      "post_modified_gmt": "2025-12-01 00:00:00",
+      "guid": "http://localhost:8080/?p=13"
+    },
+    {
+      "ID": 14,
+      "post_type": "revision",
+      "post_status": "inherit",
+      "post_title": "Old news",
+      "post_name": "13-revision-v1",
+      "post_author": 1,
+      "post_content": "Old",
+      "post_excerpt": "",
+      "post_password": "",
+      "post_parent": 13,
+      "menu_order": 0,
+      "comment_status": "closed",
+      "ping_status": "closed",
+      "comment_count": 0,
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "",
+      "post_date": "2025-11-30 08:00:00",
+      "post_date_gmt": "2025-11-30 08:00:00",
+      "post_modified": "2025-11-30 08:00:00",
+      "post_modified_gmt": "2025-11-30 08:00:00",
+      "guid": "http://localhost:8080/?p=14"
+    },
+    {
+      "ID": 15,
+      "post_type": "post",
+      "post_status": "future",
+      "post_title": "Coming soon",
+      "post_name": "coming-soon",
+      "post_author": 1,
+      "post_content": "Soon",
+      "post_excerpt": "",
+      "post_password": "",
+      "post_parent": 0,
+      "menu_order": 0,
+      "comment_status": "open",
+      "ping_status": "open",
+      "comment_count": 0,
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "",
+      "post_date": "2026-12-20 09:00:00",
+      "post_date_gmt": "2026-12-20 09:00:00",
+      "post_modified": "2026-12-01 09:00:00",
+      "post_modified_gmt": "2026-12-01 09:00:00",
+      "guid": "http://localhost:8080/?p=15"
+    },
+    {
+      "ID": 16,
+      "post_type": "post",
+      "post_status": "publish",
+      "post_title": "Hello world",
+      "post_name": "hello-world",
+      "post_author": 1,
+      "post_content": "Welcome",
+      "post_excerpt": "",
+      "post_password": "",
+      "post_parent": 0,
+      "menu_order": 0,
+      "comment_status": "open",
+      "ping_status": "open",
+      "comment_count": 0,
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "",
+      "post_date": "2026-11-01 09:00:00",
+      "post_date_gmt": "2026-11-01 09:00:00",
+      "post_modified": "2026-11-01 09:00:00",
+      "post_modified_gmt": "2026-11-01 09:00:00",
+      "guid": "http://localhost:8080/?p=16"
+    }
+  ],
+  "postmeta": [
+    {
+      "meta_id": 1,
+      "post_id": 13,
+      "meta_key": "_wp_trash_meta_status",
+      "meta_value": "publish"
+    },
+    {
+      "meta_id": 2,
+      "post_id": 13,
+      "meta_key": "_wp_trash_meta_time",
+      "meta_value": "1764547200"
+    },
+    {
+      "meta_id": 3,
+      "post_id": 13,
+      "meta_key": "_wp_desired_post_slug",
+      "meta_value": "old-news"
+    },
+    {
+      "meta_id": 4,
+      "post_id": 14,
+      "meta_key": "_revision_note",
+      "meta_value": "first"
+    },
+    {
+      "meta_id": 5,
+      "post_id": 11,
+      "meta_key": "_edit_last",
+      "meta_value": "2"
+    }
+  ],
+  "comment": [
+    {
+      "comment_ID": 101,
+      "comment_post_ID": 11,
+      "comment_author": "Ana",
+      "comment_author_email": "ana@example.com",
+      "comment_author_url": "",
+      "comment_author_IP": "",
+      "comment_date": "2026-12-02 10:00:00",
+      "comment_date_gmt": "2026-12-02 10:00:00",
+      "comment_content": "Congrats!",
+      "comment_karma": 0,
+      "comment_approved": "1",
+      "comment_agent": "",
+      "comment_type": "comment",
+      "comment_parent": 0,
+      "user_id": 0
+    },
+    {
+      "comment_ID": 102,
+      "comment_post_ID": 11,
+      "comment_author": "Bob",
+      "comment_author_email": "bob@example.com",
+      "comment_author_url": "",
+      "comment_author_IP": "",
+      "comment_date": "2026-12-03 10:00:00",
+      "comment_date_gmt": "2026-12-03 10:00:00",
+      "comment_content": "Where is it?",
+      "comment_karma": 0,
+      "comment_approved": "0",
+      "comment_agent": "",
+      "comment_type": "comment",
+      "comment_parent": 0,
+      "user_id": 0
+    }
+  ],
+  "commentmeta": [
+    {
+      "meta_id": 201,
+      "comment_id": 101,
+      "meta_key": "akismet_result",
+      "meta_value": "false"
+    }
+  ]
+}

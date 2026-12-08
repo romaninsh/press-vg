@@ -1,0 +1,354 @@
+# Chunk 05 Users: what user_create, user_update, user_set_role and user_delete write and refuse.
+# Specs: agents/chunks/05-users/notes/*.md. Fixture: tests/fixtures/users.json (users 1-6 of the
+# seed with their meta, some posts of tom (3) and leo (5), the wp_user_roles option).
+# Sessions carry `caps` as the sign-in copies it: every capability, comma-separated, with a comma
+# at each end (roles-and-capabilities.md).
+fixtures: users
+vars:
+  demo: { record: user, id: 1 }
+  tom: { record: user, id: 3 }
+  leo: { record: user, id: 5 }
+  sam: { record: user, id: 6 }
+  post10: { record: post, id: 10 }
+  post19: { record: post, id: 19 }
+  post29: { record: post, id: 29 }
+  revision19: { record: post, id: 9201 }
+  trashed_draft: { record: post, id: 9202 }
+  tag22: { record: term_taxonomy, id: 22 }
+  tom_comment: { record: comment, id: 9101 }
+  tom_meta: { vista: usermeta, where: { user_id: 3 } }
+  leo_meta: { vista: usermeta, where: { user_id: 5 } }
+  tom_posts: { vista: post, where: { post_author: 3 } }
+
+scenarios:
+  add-user:
+    session:
+      app: admin
+      user_id: 1
+      user_login: demo
+      display_name: demo
+      role: administrator
+      caps: &admin_caps ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export,"
+    clock: 2026-12-08T02:55:45Z
+    steps:
+      - step: Demo adds Ann Test as an author
+        do:
+          action: user_create
+          args: { user_login: test05_ann, email: test05_ann@example.com, first_name: Ann,
+                  last_name: Test, url: example.org/ann, role: author }
+        assert:
+          - result.id != ()
+          - table("user").get(result.id).user_login == "test05_ann"
+          - table("user").get(result.id).user_nicename == "test05_ann"
+          - table("user").get(result.id).display_name == "Ann Test"
+          - table("user").get(result.id).user_url == "http://example.org/ann"
+          - table("user").get(result.id).user_activation_key == ""
+          - table("user").get(result.id).user_status == 0
+          - 'table("user").get(result.id).user_pass == "$wp$2y$10$eQmci9OquS02CJRmJiXKnecxqeP4KjU81ZOawQmvvv7zhcWgA/sWC"'
+          - table("usermeta").where("user_id", result.id).count() == 15
+          - table("usermeta").where("user_id", result.id).where("meta_key", "nickname").first().meta_value == "test05_ann"
+          - table("usermeta").where("user_id", result.id).where("meta_key", "first_name").first().meta_value == "Ann"
+          - table("usermeta").where("user_id", result.id).where("meta_key", "rich_editing").first().meta_value == "true"
+          - table("usermeta").where("user_id", result.id).where("meta_key", "comment_shortcuts").first().meta_value == "false"
+          - table("usermeta").where("user_id", result.id).where("meta_key", "admin_color").first().meta_value == "modern"
+          - table("usermeta").where("user_id", result.id).where("meta_key", "use_ssl").first().meta_value == "0"
+          - table("usermeta").where("user_id", result.id).where("meta_key", "show_admin_bar_front").first().meta_value == "true"
+          - table("usermeta").where("user_id", result.id).where("meta_key", "locale").first().meta_value == ""
+          - 'table("usermeta").where("user_id", result.id).where("meta_key", "wp_capabilities").first().meta_value == "a:1:{s:6:\"author\";b:1;}"'
+          - table("usermeta").where("user_id", result.id).where("meta_key", "wp_user_level").first().meta_value == "2"
+          - table("usermeta").where("user_id", result.id).where("meta_key", "dismissed_wp_pointers").first().meta_value == ""
+        what_if: [duplicate-login, duplicate-email, invalid-login, bad-email, nicename-taken,
+                  default-role, names-escaped, editor-cannot-add]
+
+  duplicate-login:
+    steps:
+      - step: A second "TOM" is refused (usernames compare without case)
+        do: { action: user_create, args: { user_login: TOM, email: tom2@example.com } }
+        fails: "This username is already registered"
+
+  duplicate-email:
+    steps:
+      - step: Maria's address can't be used again
+        do: { action: user_create, args: { user_login: test05_maria2, email: maria@example.com } }
+        fails: "This email is already registered"
+
+  invalid-login:
+    steps:
+      - step: A username with an accent is refused
+        do: { action: user_create, args: { user_login: José, email: jose@example.com } }
+        fails: "illegal characters"
+
+  bad-email:
+    steps:
+      - step: An address without a proper domain is refused
+        do: { action: user_create, args: { user_login: test05_bad, email: a@b.c } }
+        fails: "The email address is not correct"
+
+  nicename-taken:
+    steps:
+      - step: '"tom." gets the nicename tom-2, since tom is taken'
+        do: { action: user_create, args: { user_login: tom., email: tom.dot@example.com } }
+        assert:
+          - table("user").get(result.id).user_nicename == "tom-2"
+          - table("user").get(result.id).display_name == "tom."
+
+  default-role:
+    steps:
+      - step: No role given, the new user gets the default role (subscriber)
+        do: { action: user_create, args: { user_login: test05_sub, email: test05_sub@example.com, role: "" } }
+        assert:
+          - 'table("usermeta").where("user_id", result.id).where("meta_key", "wp_capabilities").first().meta_value == "a:1:{s:10:\"subscriber\";b:1;}"'
+          - table("usermeta").where("user_id", result.id).where("meta_key", "wp_user_level").first().meta_value == "0"
+
+  names-escaped:
+    steps:
+      - step: Names are stored as WordPress stores them (tags stripped, & escaped)
+        do: { action: user_create, args: { user_login: test05_tj, email: tj@example.com, first_name: "Tom & Jerry", last_name: "<b>Cat</b>" } }
+        assert:
+          - table("usermeta").where("user_id", result.id).where("meta_key", "first_name").first().meta_value == "Tom &amp; Jerry"
+          - table("usermeta").where("user_id", result.id).where("meta_key", "last_name").first().meta_value == "Cat"
+
+  editor-cannot-add:
+    steps:
+      - step: Maria (editor) can't add users
+        as:
+          app: admin
+          user_id: 2
+          user_login: maria
+          display_name: Maria Lopez
+          role: editor
+          caps: &editor_caps ",moderate_comments,manage_categories,manage_links,upload_files,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,"
+        do: { action: user_create, args: { user_login: test05_x, email: x@example.com } }
+        fails: "Sorry, you are not allowed to create users"
+
+  edit-user:
+    session:
+      app: admin
+      user_id: 1
+      user_login: demo
+      display_name: demo
+      role: administrator
+      caps: *admin_caps
+    steps:
+      - step: Demo edits Tom and makes him an editor
+        do:
+          action: user_update
+          args:
+            id: 3
+            first_name: Thomas
+            last_name: Becker
+            nickname: tommy
+            display_name: Thomas Becker
+            email: tom.becker@example.com
+            url: ""
+            description: "Hi <b>there</b><script>x</script>"
+            show_admin_bar_front: false
+            role: editor
+        assert:
+          - tom.user_email == "tom.becker@example.com"
+          - tom.display_name == "Thomas Becker"
+          - tom.user_nicename == "tom"
+          - tom.user_activation_key == ""
+          - tom_meta.where("meta_key", "first_name").first().meta_value == "Thomas"
+          - tom_meta.where("meta_key", "nickname").first().meta_value == "tommy"
+          - tom_meta.where("meta_key", "description").first().meta_value.contains("<b>there</b>")
+          - '!tom_meta.where("meta_key", "description").first().meta_value.contains("<script")'
+          - tom_meta.where("meta_key", "show_admin_bar_front").first().meta_value == "false"
+          - 'tom_meta.where("meta_key", "wp_capabilities").first().meta_value == "a:1:{s:6:\"editor\";b:1;}"'
+          - tom_meta.where("meta_key", "wp_user_level").first().meta_value == "7"
+          - tom_meta.where("meta_key", "wp_capabilities").count() == 1
+        what_if: [empty-nickname, email-taken, empty-display-name, author-edits-other]
+
+  empty-nickname:
+    steps:
+      - step: The nickname is required
+        do: { action: user_update, args: { id: 3, nickname: "", email: tom@example.com } }
+        fails: "Please enter a nickname"
+
+  email-taken:
+    steps:
+      - step: Tom can't take Maria's address (any case)
+        do: { action: user_update, args: { id: 3, nickname: tom, email: MARIA@example.com } }
+        fails: "This email is already registered"
+
+  empty-display-name:
+    steps:
+      - step: An empty display name falls back to the username
+        do: { action: user_update, args: { id: 3, nickname: tom, email: tom@example.com, display_name: "" } }
+        assert:
+          - tom.display_name == "tom"
+
+  author-edits-other:
+    steps:
+      - step: Tom (author) can't edit Aisha
+        as:
+          app: admin
+          user_id: 3
+          user_login: tom
+          display_name: Tom Becker
+          role: author
+          caps: &author_caps ",upload_files,edit_posts,edit_published_posts,publish_posts,read,level_2,level_1,level_0,delete_posts,delete_published_posts,"
+        do: { action: user_update, args: { id: 4, nickname: aisha, email: aisha@example.com } }
+        fails: "Sorry, you are not allowed to edit this user"
+
+  own-profile:
+    session:
+      app: admin
+      user_id: 6
+      user_login: sam
+      display_name: Sam Reader
+      role: subscriber
+      caps: &subscriber_caps ",read,level_0,"
+    steps:
+      - step: Sam updates his own profile; the role he sends is ignored
+        do:
+          action: user_update
+          args: { id: 6, first_name: Samuel, last_name: Reader, nickname: sam,
+                  display_name: Samuel Reader, email: sam.reader@example.com,
+                  show_admin_bar_front: false, role: administrator }
+        assert:
+          - sam.display_name == "Samuel Reader"
+          - sam.user_email == "sam.reader@example.com"
+          - table("usermeta").where("user_id", 6).where("meta_key", "first_name").first().meta_value == "Samuel"
+          - table("usermeta").where("user_id", 6).where("meta_key", "show_admin_bar_front").first().meta_value == "false"
+          - 'table("usermeta").where("user_id", 6).where("meta_key", "wp_capabilities").first().meta_value == "a:1:{s:10:\"subscriber\";b:1;}"'
+        what_if: [subscriber-edits-other]
+
+  subscriber-edits-other:
+    steps:
+      - step: Sam can't edit Tom
+        do: { action: user_update, args: { id: 3, nickname: tom, email: tom@example.com } }
+        fails: "Sorry, you are not allowed to edit this user"
+
+  change-role:
+    session:
+      app: admin
+      user_id: 1
+      user_login: demo
+      display_name: demo
+      role: administrator
+      caps: *admin_caps
+    steps:
+      - step: Demo makes Tom and Leo editors
+        do: { action: user_set_role, args: { ids: "3,5", role: editor } }
+        assert:
+          - 'tom_meta.where("meta_key", "wp_capabilities").first().meta_value == "a:1:{s:6:\"editor\";b:1;}"'
+          - tom_meta.where("meta_key", "wp_user_level").first().meta_value == "7"
+          - 'leo_meta.where("meta_key", "wp_capabilities").first().meta_value == "a:1:{s:6:\"editor\";b:1;}"'
+          - leo_meta.where("meta_key", "wp_user_level").first().meta_value == "7"
+          - result.own_role_kept == false
+        what_if: [own-role-to-author, remove-own-role, no-role, editor-cannot-promote]
+
+  own-role-to-author:
+    steps:
+      - step: Demo is among the ids; the others change, his own role stays
+        do: { action: user_set_role, args: { ids: "1,5", role: author } }
+        assert:
+          - result.own_role_kept == true
+          - 'table("usermeta").where("user_id", 1).where("meta_key", "wp_capabilities").first().meta_value == "a:1:{s:13:\"administrator\";b:1;}"'
+          - 'leo_meta.where("meta_key", "wp_capabilities").first().meta_value == "a:1:{s:6:\"author\";b:1;}"'
+          - leo_meta.where("meta_key", "wp_user_level").first().meta_value == "2"
+
+  remove-own-role:
+    steps:
+      - step: Demo can't take away his own role; nobody changes
+        do: { action: user_set_role, args: { ids: "6,1", role: "" } }
+        fails: "Sorry, you cannot remove your own role"
+
+  no-role:
+    steps:
+      - step: Sam gets no role
+        do: { action: user_set_role, args: { ids: "6", role: "" } }
+        assert:
+          - table("usermeta").where("user_id", 6).where("meta_key", "wp_capabilities").first().meta_value == "a:0:{}"
+          - table("usermeta").where("user_id", 6).where("meta_key", "wp_user_level").first().meta_value == "0"
+
+  editor-cannot-promote:
+    steps:
+      - step: Maria (editor) can't change roles
+        as: { app: admin, user_id: 2, user_login: maria, display_name: Maria Lopez, role: editor, caps: *editor_caps }
+        do: { action: user_set_role, args: { ids: "3", role: editor } }
+        fails: "Sorry, you are not allowed to edit this user"
+
+  delete-reassign:
+    session:
+      app: admin
+      user_id: 1
+      user_login: demo
+      display_name: demo
+      role: administrator
+      caps: *admin_caps
+    steps:
+      - step: Demo deletes Tom and attributes his content to Aisha
+        do: { action: user_delete, args: { id: 3, content: reassign, reassign_to: 4 } }
+        assert:
+          - tom == ()
+          - tom_meta.count() == 0
+          - tom_posts.count() == 0
+          - post10.post_author == 4
+          - post10.post_status == "publish"
+          - table("post").get(30).post_author == 4
+          - table("post").get(30).post_status == "future"
+          - tom_comment.user_id == 3
+        what_if: [delete-self, no-choice, reassign-to-self, editor-cannot-delete]
+
+  delete-self:
+    steps:
+      - step: Demo can't delete himself
+        do: { action: user_delete, args: { id: 1, content: reassign, reassign_to: 4 } }
+        fails: "You cannot delete the current user"
+
+  no-choice:
+    steps:
+      - step: Tom has content, so a choice is required
+        do: { action: user_delete, args: { id: 3 } }
+        fails: "Please select an option"
+
+  reassign-to-self:
+    steps:
+      - step: Content can't go to the user being deleted
+        do: { action: user_delete, args: { id: 3, content: reassign, reassign_to: 3 } }
+        fails: "no user was selected for content reassignment"
+
+  editor-cannot-delete:
+    steps:
+      - step: Maria (editor) can't delete users
+        as: { app: admin, user_id: 2, user_login: maria, display_name: Maria Lopez, role: editor, caps: *editor_caps }
+        do: { action: user_delete, args: { id: 3, content: reassign, reassign_to: 4 } }
+        fails: "Sorry, you are not allowed to delete users"
+
+  delete-content:
+    session:
+      app: admin
+      user_id: 1
+      user_login: demo
+      display_name: demo
+      role: administrator
+      caps: *admin_caps
+    clock: 2026-12-08T03:00:00Z
+    steps:
+      - step: Demo deletes Leo with all his content
+        do: { action: user_delete, args: { id: 5, content: delete } }
+        assert:
+          - leo == ()
+          - leo_meta.count() == 0
+          - post19.post_status == "trash"
+          - post19.post_author == 5
+          - post19.post_name == "a-short-history-of-the-bicycle__trashed"
+          - table("postmeta").where("post_id", 19).where("meta_key", "_wp_trash_meta_status").first().meta_value == "publish"
+          - table("postmeta").where("post_id", 19).where("meta_key", "_wp_desired_post_slug").first().meta_value == "a-short-history-of-the-bicycle"
+          - post29.post_status == "trash"
+          - table("postmeta").where("post_id", 29).where("meta_key", "_wp_trash_meta_status").first().meta_value == "pending"
+          - revision19 == ()
+          - trashed_draft == ()
+          - table("postmeta").where("post_id", 9202).count() == 0
+          - tag22.count == 0
+        what_if: [no-content-user]
+
+  no-content-user:
+    steps:
+      - step: Sam has no content; no choice is needed
+        do: { action: user_delete, args: { id: 6 } }
+        assert:
+          - sam == ()
+          - table("usermeta").where("user_id", 6).count() == 0

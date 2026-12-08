@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Chunk 07 public site: months with published posts (`YYYYMM`) and how many. Served as
+# `archive_months`.
+datasource: wp
+title: Site archive month
+id_column: month
+columns:
+  - { name: month, type: string, flags: [id, title] }
+  - { name: posts, type: int }
+deny:
+  actions: [insert, update, delete, delete_all, import]
+mysql:
+  rhai: |
+    let inner = sql::select()
+        .from_as("wp_posts", "p")
+        .expression(sql::expr("DATE_FORMAT(p.post_date, '%Y%m')").alias("month"))
+        .expression(sql::expr("CAST(COUNT(*) AS SIGNED)").alias("posts"))
+        .where(sql::expr("p.post_type = 'post' AND p.post_status = 'publish'"))
+        .group_by(sql::expr("DATE_FORMAT(p.post_date, '%Y%m')"));
+    sql::select().from_as(inner, "sm").field("month").field("posts")

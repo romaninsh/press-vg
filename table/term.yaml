@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: wp
+title: Term
+table: wp_terms
+columns:
+  - { name: term_id, label: "#", type: int, flags: [id, auto] }
+  - { name: name, label: Name, type: string, flags: [title, mandatory, searchable] }
+  - { name: slug, label: Slug, type: string, flags: [searchable] }
+  - { name: term_group, label: Group, type: int }
+references:
+  taxonomies: { table: term_taxonomy, kind: has_many, foreign_key: term_id }
+  meta: { table: termmeta, kind: has_many, foreign_key: term_id }

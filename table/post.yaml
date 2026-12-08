@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Every content row: posts, pages, attachments, revisions, menu items. post_type tells them apart.
+datasource: wp
+title: Post
+table: wp_posts
+columns:
+  - { name: ID, label: "#", type: int, flags: [id, auto] }
+  - { name: post_title, label: Title, type: string, flags: [title, searchable] }
+  - { name: post_type, label: Type, type: string, default: post }
+  - { name: post_status, label: Status, type: string, default: draft,
+      enum: [publish, future, draft, pending, private, trash, auto-draft, inherit] }
+  - { name: post_author, label: Author, type: int,
+      references: { table: user, kind: has_one, name: author } }
+  - { name: author.display_name, label: Author, type: string }
+  - { name: post_name, label: Slug, type: string, flags: [searchable] }
+  - { name: post_date, label: Date, type: string }
+  - { name: post_date_gmt, label: Date (GMT), type: string }
+  - { name: post_modified, label: Modified, type: string }
+  - { name: post_modified_gmt, label: Modified (GMT), type: string }
+  - { name: post_content, label: Content, type: string, flags: [searchable] }
+  - { name: post_excerpt, label: Excerpt, type: string }
+  - { name: post_content_filtered, label: Content filtered, type: string }
+  - { name: comment_status, label: Comments, type: string, default: open, enum: [open, closed] }
+  - { name: ping_status, label: Pings, type: string, default: open, enum: [open, closed] }
+  - { name: post_password, label: Password, type: string }
+  - { name: to_ping, label: To ping, type: string }
+  - { name: pinged, label: Pinged, type: string }
+  - { name: post_parent, label: Parent, type: int,
+      references: { table: post, kind: has_one, name: parent } }
+  - { name: parent.post_title, label: Parent, type: string }
+  - { name: guid, label: GUID, type: string }
+  - { name: menu_order, label: Order, type: int }
+  - { name: post_mime_type, label: MIME type, type: string }
+  - { name: comment_count, label: Comment count, type: int }
+hook:
+  # WordPress dates are wall times kept as text `YYYY-MM-DD HH:MM:SS`; MySQL hands them back as
+  # instants (and the zero date as NULL), so reads are turned back into WordPress's text.
+  after_load: |
+    import "wp" as wp;
+    row.post_date = wp::db_date(row.post_date);
+    row.post_date_gmt = wp::db_date(row.post_date_gmt);
+    row.post_modified = wp::db_date(row.post_modified);
+    row.post_modified_gmt = wp::db_date(row.post_modified_gmt);
+    row
+  # wp_posts has NOT NULL text columns without defaults; private posts have no password.
+  normalise: |
+    if op == "insert" {
+      for k in ["post_content", "post_title", "post_excerpt", "to_ping", "pinged", "post_content_filtered",
+                "post_mime_type", "post_password", "guid", "post_name"] {
+        if record[k] == () { record[k] = ""; }
+      }
+    }
+    if record.post_status == "private" { record.post_password = ""; }
+    record
+  # A published post's slug is unique among posts (the actions make it unique first; this
+  # guards edits from the desktop). Chunk 02 widens it to pages per parent.
+  validate: |
+    if record.post_type == "post" && !["draft", "pending", "auto-draft", "trash", "inherit"].contains(record.post_status) {
+      let slug = record.post_name ?? "";
+      let changed = op == "insert" || stored == () || slug != (stored.post_name ?? "") || record.post_status != stored.post_status;
+      if changed && slug != "" {
+        for r in table("post").where("post_type", "post").where("post_name", slug).list() {
+          if r.ID != record.ID { throw `The slug “${slug}” is already used by another post.`; }
+        }
+      }
+    }
+references:
+  meta: { table: postmeta, kind: has_many, foreign_key: post_id }
+  comments: { table: comment, kind: has_many, foreign_key: comment_post_ID }
+  terms: { table: term_relationship, kind: has_many, foreign_key: object_id }
+  children: { table: post, kind: has_many, foreign_key: post_parent }

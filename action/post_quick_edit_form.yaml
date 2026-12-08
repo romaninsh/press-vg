@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for post_quick_edit (posts page row action "Quick Edit…").
+kind: form
+dialog:
+  title: "Quick Edit #${row.ID}"
+  confirm_label: Update
+form:
+  fields:
+    - { name: id, type: int, label: Post, default: "${row.ID}", readonly: true }
+    - { name: post_title, type: string, label: Title, required: false }
+    - { name: post_name, type: string, label: Slug, required: false }
+    - { name: date, type: string, label: "Date (YYYY-MM-DD HH:MM:SS)", required: false }
+    - { name: post_author, type: int, label: Author (user id), required: false }
+    - { name: post_password, type: string, label: Password, required: false }
+    - { name: private, type: bool, label: Private, required: false }
+    - { name: category_ids, type: string, label: "Category ids, comma-separated", required: false }
+    - { name: tags, type: string, label: "Tags, comma-separated", required: false }
+    - { name: allow_comments, type: bool, label: Allow Comments, required: false }
+    - { name: allow_pings, type: bool, label: Allow Pings, required: false }
+    - { name: post_status, type: string, label: Status, choices: [publish, future, pending, draft], required: false }
+    - { name: sticky, type: bool, label: Make this post sticky, required: false }
+    - { name: post_parent, type: int, label: "Parent page id (pages; 0 = none)", required: false }
+    - { name: menu_order, type: int, label: "Order (pages)", required: false }
+    - { name: page_template, type: string, label: "Template (pages)", choices: [default, page-no-title], required: false }

@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Desktop admin page over wp_users. Every Users action of the web admin (chunk 05) is reachable
+# here: Add User and Change role in the toolbar, Edit / Delete / Log out everywhere per row.
+title: Users
+body:
+  - kind: binder
+    name: users
+    observe: user
+    params:
+      columns:
+        ID: { label: "#", width: 60 }
+        user_login: { label: Username, pin: true }
+        display_name: { label: Display name }
+        user_email: { label: Email }
+        user_registered: { label: Registered }
+      default_sort: { column: ID, direction: asc }
+      toolbar:
+        - user_create
+        - user_set_role
+      row_actions:
+        - label: Edit…
+          action: |
+            let f = actions.user_update_form(row);
+            if f.role == "" { f.remove("role"); }
+            let r = actions.user_update(f);
+            toast(if r.role_changed { "User updated; their sessions were ended." } else { "User updated." }, "success");
+        - label: Delete…
+          action: |
+            let f = actions.user_delete_form(row);
+            let r = actions.user_delete(f);
+            toast(`User deleted (${r.reassigned} posts attributed, ${r.trashed} trashed, ${r.deleted} deleted).`, "success");
+        - label: Log Out Everywhere
+          action: |
+            let r = actions.user_sessions_end(#{ id: row.ID });
+            toast(r.message, "success");

@@ -1,0 +1,98 @@
+# Chunk 05 roles applied to chunk 01's post actions (post_trash; post_restore and post_delete take
+# the same checks). Spec: agents/chunks/05-users/notes/roles-and-capabilities.md.
+# WordPress refuses a whole bulk call at the first post the person may not change
+# (wp-admin/edit.php, wp_die), so a refusal writes nothing.
+fixtures: users
+vars:
+  post10: { record: post, id: 10 }
+  post19: { record: post, id: 19 }
+  post29: { record: post, id: 29 }
+
+scenarios:
+  author-trash:
+    session:
+      app: admin
+      user_id: 3
+      user_login: tom
+      display_name: Tom Becker
+      role: author
+      caps: &author_caps ",upload_files,edit_posts,edit_published_posts,publish_posts,read,level_2,level_1,level_0,delete_posts,delete_published_posts,"
+    clock: 2026-12-08T03:00:00Z
+    steps:
+      - step: Tom (author) trashes his own published post
+        do: { action: post_trash, args: { ids: "10" } }
+        assert:
+          - post10.post_status == "trash"
+          - table("postmeta").where("post_id", 10).where("meta_key", "_wp_trash_meta_status").first().meta_value == "publish"
+        what_if: [author-trashes-others, mixed-ids, contributor-trashes-published,
+                  contributor-trashes-pending, editor-trashes-any, subscriber-trashes,
+                  contributor-publish-becomes-pending, author-cannot-change-author]
+
+  author-trashes-others:
+    steps:
+      - step: Tom can't trash Leo's post
+        do: { action: post_trash, args: { ids: "19" } }
+        fails: "Sorry, you are not allowed to move this item to the Trash"
+
+  mixed-ids:
+    steps:
+      - step: A bulk trash with one post he may not trash changes nothing
+        do: { action: post_trash, args: { ids: "10,19" } }
+        fails: "Sorry, you are not allowed to move this item to the Trash"
+
+  contributor-trashes-published:
+    steps:
+      - step: Leo (contributor) can't trash his published post (needs delete_published_posts)
+        as:
+          app: admin
+          user_id: 5
+          user_login: leo
+          display_name: Leo Novak
+          role: contributor
+          caps: &contributor_caps ",edit_posts,read,level_1,level_0,delete_posts,"
+        do: { action: post_trash, args: { ids: "19" } }
+        fails: "Sorry, you are not allowed to move this item to the Trash"
+
+  contributor-trashes-pending:
+    steps:
+      - step: Leo trashes his own pending post
+        as: { app: admin, user_id: 5, user_login: leo, display_name: Leo Novak, role: contributor, caps: *contributor_caps }
+        do: { action: post_trash, args: { ids: "29" } }
+        assert:
+          - post29.post_status == "trash"
+
+  editor-trashes-any:
+    steps:
+      - step: Maria (editor) trashes Leo's published post
+        as:
+          app: admin
+          user_id: 2
+          user_login: maria
+          display_name: Maria Lopez
+          role: editor
+          caps: ",moderate_comments,manage_categories,manage_links,upload_files,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,"
+        do: { action: post_trash, args: { ids: "19" } }
+        assert:
+          - post19.post_status == "trash"
+
+  subscriber-trashes:
+    steps:
+      - step: Sam (subscriber) can't trash anything
+        as: { app: admin, user_id: 6, user_login: sam, display_name: Sam Reader, role: subscriber, caps: ",read,level_0," }
+        do: { action: post_trash, args: { ids: "10" } }
+        fails: "Sorry, you are not allowed to move this item to the Trash"
+
+  contributor-publish-becomes-pending:
+    steps:
+      - step: Leo (contributor) presses Publish on his pending post; it stays pending (Submit for Review)
+        as: { app: admin, user_id: 5, user_login: leo, display_name: Leo Novak, role: contributor, caps: *contributor_caps }
+        do: { action: post_save, args: { id: 29, intent: publish, post_title: "Leo's draft" } }
+        assert:
+          - post29.post_status == "pending"
+          - result.message == "submitted"
+
+  author-cannot-change-author:
+    steps:
+      - step: Tom (author) can't give his post to Aisha
+        do: { action: post_save, args: { id: 10, post_author: 4 } }
+        fails: "Sorry, you are not allowed to edit posts as this user"

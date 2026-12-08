@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Attach media to a post or page (Media Library "Attach", and the editor's Insert Media with
+# only_unattached: an item already attached elsewhere stays where it is). Only post_parent
+# changes, as WordPress's direct UPDATE. Spec: agents/chunks/03-media/notes/library.md.
+kind: script
+label: Attach
+atomic: true
+params:
+  ids: { type: string, label: "Attachment ids, comma-separated" }
+  post_id: { type: int, label: Post or page }
+  only_unattached: { type: bool, label: Only unattached items, required: false }
+returns:
+  attached: { type: int }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let options = table("option");
+  let posts = table("post");
+  let target = posts.get(args.post_id);
+  if target == () || ["attachment", "revision", "nav_menu_item"].contains(target.post_type)
+     || ["trash", "auto-draft"].contains(target.post_status) {
+    fail("That post doesn't exist.");
+  }
+  if !wp::can_edit_post(who.caps, who.me, target, "", options) { fail("Sorry, you are not allowed to edit this post."); }
+  let n = 0;
+  for id in wp::parse_ids(args.ids) {
+    let a = posts.get(id);
+    if a == () || a.post_type != "attachment" { continue; }
+    if args.only_unattached == true && (a.post_parent ?? 0) != 0 { continue; }
+    if !wp::can_edit_post(who.caps, who.me, a, "", options) { fail("Sorry, you are not allowed to edit this item."); }
+    if (a.post_parent ?? 0) != args.post_id { posts.patch(id, #{ post_parent: args.post_id }); n += 1; }
+  }
+  #{ attached: n }

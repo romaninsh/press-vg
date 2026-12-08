@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: wp
+title: Comment
+table: wp_comments
+columns:
+  - { name: comment_ID, label: "#", type: int, flags: [id, auto] }
+  - { name: comment_post_ID, label: Post, type: int, flags: [mandatory], references: post }
+  - { name: post.post_title, label: Post, type: string }
+  - { name: comment_author, label: Author, type: string, flags: [title, searchable] }
+  - { name: comment_author_email, label: Email, type: string, flags: [searchable] }
+  - { name: comment_author_url, label: Author URL, type: string }
+  - { name: comment_author_IP, label: IP, type: string }
+  - { name: comment_date, label: Date, type: string }
+  - { name: comment_date_gmt, label: Date (GMT), type: string }
+  - { name: comment_content, label: Comment, type: string, flags: [searchable] }
+  - { name: comment_karma, label: Karma, type: int }
+  - { name: comment_approved, label: Approved, type: string, default: "0",
+      enum: ["0", "1", spam, trash, post-trashed] }
+  - { name: comment_agent, label: User agent, type: string }
+  - { name: comment_type, label: Type, type: string, default: comment }
+  - { name: comment_parent, label: In reply to, type: int,
+      references: { table: comment, kind: has_one, name: parent } }
+  - { name: user_id, label: User, type: int, references: user }
+  - { name: user.user_login, label: Username, type: string }
+hook:
+  # WordPress dates are wall times kept as text `YYYY-MM-DD HH:MM:SS` (chunk 01's D2), as on `post`.
+  after_load: |
+    import "wp" as wp;
+    row.comment_date = wp::db_date(row.comment_date);
+    row.comment_date_gmt = wp::db_date(row.comment_date_gmt);
+    row
+  # wp_comments has NOT NULL text columns without defaults.
+  normalise: |
+    if op == "insert" {
+      for k in ["comment_author", "comment_author_email", "comment_author_url", "comment_author_IP",
+                "comment_content", "comment_agent"] {
+        if record[k] == () { record[k] = ""; }
+      }
+      if record.comment_karma == () { record.comment_karma = 0; }
+      if record.comment_parent == () { record.comment_parent = 0; }
+      if record.user_id == () { record.user_id = 0; }
+    }
+    record
+references:
+  meta: { table: commentmeta, kind: has_many, foreign_key: comment_id }
+  replies: { table: comment, kind: has_many, foreign_key: comment_parent }

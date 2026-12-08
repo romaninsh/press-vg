@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Desktop admin page over wp_options. Each Settings screen of the web admin (chunk 06) is one
+# toolbar entry here: its action's own form.
+title: Options
+body:
+  - kind: binder
+    name: options
+    observe: option
+    params:
+      columns:
+        option_id: { label: "#", width: 60 }
+        option_name: { label: Name, pin: true }
+        option_value: { label: Value, width: 400 }
+        autoload:
+          label: Autoload
+          tooltip: "Whether WordPress loads the option on every request"
+          color:
+            success: ["on", auto-on, "yes"]
+            muted: ["off", auto-off, "no"]
+            foreground: [auto]
+      default_sort: { column: option_name, direction: asc }
+      toolbar:
+        - settings_general_save
+        - settings_writing_save
+        - settings_reading_save
+        - settings_discussion_save
+        - settings_media_save
+        - settings_permalink_save
+        - settings_privacy_set_page
+        - settings_privacy_create_page
+        - site_identity_save

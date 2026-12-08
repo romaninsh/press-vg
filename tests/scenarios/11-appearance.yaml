@@ -1,0 +1,112 @@
+# Chunk 11: style variations written to the wp_global_styles post, and the site identity options.
+# Spec: agents/chunks/11-appearance/notes/*.md. The fixture's style_variation rows are short
+# stand-ins; the real table holds the strings generated from the reference
+# (tests/tt5-style-variations.php). The rule under test: the content is written verbatim.
+fixtures: 11-appearance
+vars:
+  styles_post:  { record: post, id: 6 }
+  styles_revs:  { vista: post, where: { post_parent: 6, post_type: revision } }
+  styles_posts: { vista: post, where: { post_type: wp_global_styles } }
+  theme_term:   { record: term_taxonomy, id: 2 }
+  blogname:     { vista: option, where: { option_name: blogname } }
+  tagline:      { vista: option, where: { option_name: blogdescription } }
+  site_logo:    { vista: option, where: { option_name: site_logo } }
+  site_icon:    { vista: option, where: { option_name: site_icon } }
+  theme_mods:   { vista: option, where: { option_name: theme_mods_twentytwentyfive } }
+
+scenarios:
+  apply:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: Applying Evening stores the variation's content verbatim and keeps a revision
+        do: { action: styles_apply, args: { slug: evening } }
+        assert:
+          - result.id == 6
+          - styles_post.post_content == table("style_variation").get("evening").content
+          - styles_post.post_title == "Custom Styles"
+          - styles_post.post_name == "wp-global-styles-twentytwentyfive"
+          - styles_posts.count() == 1
+          - styles_revs.count() == 1
+          - styles_revs.first().post_name == "6-revision-v1"
+        what_if: [apply-unknown, apply-editor-refused]
+      - step: Back to Default writes the empty user styles as the Site Editor's reset does
+        do: { action: styles_apply, args: { slug: default } }
+        assert:
+          - 'styles_post.post_content == `{"styles":[],"settings":[],"isGlobalStylesUserThemeJSON":true,"version":3}`'
+          - styles_revs.count() == 2
+
+  apply-unknown:
+    steps:
+      - step: A style that doesn't exist is refused
+        do: { action: styles_apply, args: { slug: neon } }
+        fails: "Unknown style."
+
+  apply-editor-refused:
+    steps:
+      - step: An editor can't change the site's styles
+        as: { app: admin, user_id: 2, user_login: maria, display_name: Maria Lopez, role: editor, caps: ",moderate_comments,manage_categories,manage_links,upload_files,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages," }
+        do: { action: styles_apply, args: { slug: evening } }
+        fails: "Sorry, you are not allowed to do that."
+
+  create-styles-post:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: Without a user styles post, applying creates it in the theme's term first
+        before: |
+          table("term_relationship").delete("6:2");
+          table("post").delete(6);
+          set(theme_term, #{ count: 0 });
+        do: { action: styles_apply, args: { slug: evening } }
+        assert:
+          - result.id != 6
+          - table("post").get(result.id).post_type == "wp_global_styles"
+          - table("post").get(result.id).post_status == "publish"
+          - table("post").get(result.id).post_title == "Custom Styles"
+          - table("post").get(result.id).post_name == "wp-global-styles-twentytwentyfive"
+          - table("post").get(result.id).post_content == table("style_variation").get("evening").content
+          - table("post").get(result.id).comment_status == "closed"
+          - table("term_relationship").where("object_id", result.id).where("term_taxonomy_id", 2).count() == 1
+          - theme_term.count == 1
+
+  identity:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: Title and tagline are stored HTML-escaped; logo and a square icon are set
+        do: { action: site_identity_save, args: { blogname: "Tom & Jerry's <Blog>", blogdescription: "Cats &amp; mice", site_logo: 40, site_icon: 41 } }
+        assert:
+          - blogname.first().option_value == "Tom &amp; Jerry&#039;s &lt;Blog&gt;"
+          - tagline.first().option_value == "Cats &amp; mice"
+          - site_logo.count() == 1
+          - site_logo.first().option_value == "40"
+          - site_logo.first().autoload == "auto"
+          - site_icon.first().option_value == "41"
+        what_if: [icon-not-square, logo-not-image, identity-editor-refused]
+      - step: Removing the logo deletes the option and the theme's custom_logo; removing the icon stores 0
+        do: { action: site_identity_save, args: { blogname: "Tom &amp; Jerry&#039;s &lt;Blog&gt;", blogdescription: "Cats &amp; mice", site_logo: 0, site_icon: 0 } }
+        assert:
+          - site_logo.count() == 0
+          - site_icon.first().option_value == "0"
+          - 'theme_mods.first().option_value == `a:1:{s:18:"custom_css_post_id";i:-1;}`'
+          - blogname.first().option_value == "Tom &amp; Jerry&#039;s &lt;Blog&gt;"
+
+  icon-not-square:
+    steps:
+      - step: A 1600×1200 photo is refused as the Site Icon
+        do: { action: site_identity_save, args: { blogname: "demo", blogdescription: "", site_logo: 0, site_icon: 40 } }
+        fails: "The Site Icon must be a square image."
+
+  logo-not-image:
+    steps:
+      - step: A post is not a logo
+        do: { action: site_identity_save, args: { blogname: "demo", blogdescription: "", site_logo: 20, site_icon: 0 } }
+        fails: "The logo must be an image from the Media Library."
+
+  identity-editor-refused:
+    steps:
+      - step: An editor can't change the site identity
+        as: { app: admin, user_id: 2, user_login: maria, display_name: Maria Lopez, role: editor, caps: ",moderate_comments,manage_categories,manage_links,upload_files,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages," }
+        do: { action: site_identity_save, args: { blogname: "x", blogdescription: "", site_logo: 0, site_icon: 0 } }
+        fails: "Sorry, you are not allowed to do that."

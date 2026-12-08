@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Reading Settings: Save Changes. A static front page with neither page chosen is stored as
+# "Your latest posts" (WordPress applies that rule while drawing the screen; ours on save).
+# Chosen pages must be published pages. The same page twice is allowed (WordPress only warns):
+# same_pages / privacy_clash tell the screen to show the warnings. A new front page clears
+# rewrite_rules. Spec: agents/chunks/06-settings/notes/settings-reading.md.
+kind: script
+label: Save Reading Settings
+atomic: true
+params:
+  show_on_front: { type: string, label: "Your homepage displays (posts, page)" }
+  page_on_front: { type: int, label: "Homepage (page id, 0 = none)", required: false }
+  page_for_posts: { type: int, label: "Posts page (page id, 0 = none)", required: false }
+  posts_per_page: { type: int, label: Blog pages show at most }
+  posts_per_rss: { type: int, label: Syndication feeds show the most recent }
+  rss_use_excerpt: { type: int, label: "For each post in a feed, include (0 = full text, 1 = excerpt)" }
+  discourage_search: { type: bool, label: Discourage search engines from indexing this site, required: false }
+returns:
+  saved: { type: bool }
+  same_pages: { type: bool }
+  privacy_clash: { type: bool }
+body: |
+  import "wp" as wp;
+  import "wp_options" as wo;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  wo::require_manage_options(who.caps);
+  let options = table("option");
+  let posts = table("post");
+  let front = wo::absint(args.page_on_front);
+  let for_posts = wo::absint(args.page_for_posts);
+  for pid in [front, for_posts] {
+    if pid == 0 { continue; }
+    let p = posts.get(pid);
+    if p == () || p.post_type != "page" || p.post_status != "publish" { fail("Invalid page."); }
+  }
+  let show = if wp::text(args.show_on_front) == "page" { "page" } else { "posts" };
+  if show == "page" && front == 0 && for_posts == 0 { show = "posts"; }
+  let rss_excerpt = if wo::absint(args.rss_use_excerpt) == 1 { "1" } else { "0" };
+  let old_front = wo::get(options, "page_on_front");
+  // WordPress's order (allow-list `reading`)
+  wo::set(options, "posts_per_page", `${wo::int_min1(args.posts_per_page)}`);
+  wo::set(options, "posts_per_rss", `${wo::int_min1(args.posts_per_rss)}`);
+  wo::set(options, "rss_use_excerpt", rss_excerpt);
+  wo::set(options, "show_on_front", show);
+  wo::set(options, "page_on_front", `${front}`);
+  wo::set(options, "page_for_posts", `${for_posts}`);
+  wo::set(options, "blog_public", if args.discourage_search == true { "0" } else { "1" });
+  if wp::text(old_front) != `${front}` { wo::clear_rewrite_rules(options); }
+  let privacy = wp::text(wo::get(options, "wp_page_for_privacy_policy"));
+  #{
+    saved: true,
+    same_pages: show == "page" && front != 0 && front == for_posts,
+    privacy_clash: privacy != "" && privacy != "0" && (privacy == `${front}` || privacy == `${for_posts}`),
+  }

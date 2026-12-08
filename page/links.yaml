@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Links
+body:
+  - kind: binder
+    name: links
+    observe: link
+    params:
+      columns:
+        link_id: { label: "#", width: 60 }
+        link_name: { label: Name, pin: true }
+        link_url: { label: URL }
+        link_visible:
+          label: Visible
+          color: { success: [Y], muted: [N] }
+          labels: { Y: "Yes", N: "No" }
+      default_sort: { column: link_name, direction: asc }

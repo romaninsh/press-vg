@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Move posts to the Trash (wp_trash_post): trash meta, slug freed (__trashed), comments set to
+# post-trashed with their statuses kept in _wp_trash_meta_comments_status, counts recounted.
+# A draft keeps its floating date and empty slug (notes/trash.md). Spec: notes/trash.md.
+# Pages too (chunk 02, page-trash-delete.md): trashing the front page or posts page resets
+# the Reading settings (front_page_reset: true).
+kind: script
+label: Move to Trash
+atomic: true
+params:
+  ids: { type: string, label: "Post ids, comma-separated" }
+returns:
+  moved: { type: int }
+  locked: { type: int }
+  front_page_reset: { type: bool }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let ids = wp::parse_ids(args.ids);
+  if ids.len() == 0 { fail("Please select at least one item to perform this action on."); }
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock"), user: table("user") };
+  wp::check_posts(db, who, ids, "delete", "Sorry, you are not allowed to move this item to the Trash.");
+  let ctx = wp::post_ctx(db, who.me);
+  let done = 0;
+  let locked = 0;
+  let reset = false;
+  for id in ids {
+    let p = db.post.get(id);
+    if p == () || !["post", "page"].contains(p.post_type) { continue; }
+    // chunk 08 (post-lock.md): the row action refuses; bulk Move to Trash skips and counts
+    let holder = if p.post_status == "trash" { () } else { wp::lock_holder(db, id, who.me) };
+    if holder != () {
+      if ids.len() == 1 { fail(`You cannot move this item to the Trash. ${wp::user_name(db, holder)} is currently editing.`); }
+      locked += 1;
+      continue;
+    }
+    let refs = p.post_type == "page" && p.post_status != "trash"
+               && (wp::option(db, "page_on_front", "0") == `${id}` || wp::option(db, "page_for_posts", "0") == `${id}`);
+    if wp::trash_post(db, id, ctx) { done += 1; if refs { reset = true; } }
+  }
+  #{ moved: done, locked: locked, front_page_reset: reset }

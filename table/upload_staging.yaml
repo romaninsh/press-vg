@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# An upload on its way in: media_upload_start makes the row and a signed PUT URL (browser) or
+# media_upload_desktop stores the picked file; media_upload_finish turns it into an attachment
+# and deletes the row. Spec: agents/chunks/03-media/notes/upload.md.
+datasource: local
+title: Upload in progress
+columns:
+  - { name: id, type: string, flags: [id] }
+  - { name: name, label: File, type: string, flags: [title, searchable] }
+  - { name: content_type, label: Type, type: string }
+  - { name: size, label: Bytes, type: bytes }
+  - { name: post_id, label: For post, type: int }
+  - { name: user_id, label: By, type: int }
+  - { name: state, label: State, type: string, enum: [pending, failed] }
+  - { name: error, label: Error, type: string }
+  - { name: attachment_id, label: Attachment, type: int }
+  - { name: created_at, label: Started, type: string }
+  - { name: content, type: binary }

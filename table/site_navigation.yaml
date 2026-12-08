@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Chunk 07 public site (09-menus notes/header-contract.md): the newest published
+# wp_navigation post, one row at most; its block markup is parsed by the page. Served as
+# `navigation`.
+datasource: wp
+title: Site navigation
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: post_title, type: string, flags: [title] }
+  - { name: post_content, type: string }
+deny:
+  actions: [insert, update, delete, delete_all, import]
+mysql:
+  rhai: |
+    sql::select()
+        .from_as("wp_posts", "p")
+        .expression(sql::expr("p.ID").alias("ID"))
+        .expression(sql::expr("p.post_title").alias("post_title"))
+        .expression(sql::expr("p.post_content").alias("post_content"))
+        .where(sql::expr("p.post_type = 'wp_navigation' AND p.post_status = 'publish' AND p.ID = (SELECT n.ID FROM wp_posts n WHERE n.post_type = 'wp_navigation' AND n.post_status = 'publish' ORDER BY n.post_date DESC, n.ID DESC LIMIT 1)"))

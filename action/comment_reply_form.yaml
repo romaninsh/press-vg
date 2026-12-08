@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for comment_reply (comments page row action "Reply…").
+kind: form
+dialog:
+  title: "Reply to comment #${row.comment_ID}"
+  confirm_label: Reply
+form:
+  fields:
+    - { name: post_id, type: int, label: Post, default: "${row.comment_post_ID}", readonly: true }
+    - { name: parent_id, type: int, label: In reply to, default: "${row.comment_ID}", readonly: true }
+    - { name: content, type: string, label: Comment, multiline: true }
+    - { name: approve_parent, type: bool, label: Approve the comment replied to, required: false }

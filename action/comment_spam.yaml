@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Mark comments as spam (wp_spam_comment): the status before kept in _wp_trash_meta_status / _time.
+# Spec: agents/chunks/04-comments/notes/comment-moderation.md (lib/comments.rhai moderate).
+kind: script
+label: Spam
+atomic: true
+params:
+  ids: { type: string, label: "Comment ids, comma-separated" }
+returns:
+  done: { type: int }
+  ids: { type: array }
+body: |
+  import "wp" as wp;
+  import "comments" as cm;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "edit_posts") { fail("Sorry, you are not allowed to edit comments on this post."); }
+  let ids = wp::parse_ids(args.ids);
+  if ids.len() == 0 { fail("Please select at least one item to perform this action on."); }
+  let db = #{ comment: table("comment"), commentmeta: table("commentmeta"), post: table("post"),
+              meta: table("postmeta"), option: table("option"), clock: table("site_clock"), who: who };
+  cm::moderate(db, ids, "spam")

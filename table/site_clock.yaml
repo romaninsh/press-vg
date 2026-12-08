@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The site's clock for a named time zone (the `timezone_string` option, e.g. Europe/London):
+# MySQL's CONVERT_TZ knows the zone's DST rules, Rhai doesn't. One row, id 1. args: `local`
+# (a local wall time to convert to GMT) and `gmt` (the reverse), both optional.
+# All values are text `YYYY-MM-DD HH:MM:SS`; NULL when the zone is empty or unknown, and the
+# lib (wp::now_local, wp::local_to_gmt) then falls back to `gmt_offset`.
+datasource: wp
+title: Site clock
+id_column: id
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: zone, type: string }
+  - { name: now_local, type: string }
+  - { name: now_gmt, type: string }
+  - { name: local_as_gmt, type: string }
+  - { name: gmt_as_local, type: string }
+mysql:
+  rhai: |
+    let local = args.get("local") ?? "";
+    let gmt = args.get("gmt") ?? "";
+    let f = "'%Y-%m-%d %H:%i:%s'";
+    sql::select()
+        .from("wp_options")
+        .expression(sql::expr("1").alias("id"))
+        .expression(sql::expr("option_value").alias("zone"))
+        .expression(sql::expr(`DATE_FORMAT(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', NULLIF(option_value, '')), ${f})`).alias("now_local"))
+        .expression(sql::expr(`DATE_FORMAT(UTC_TIMESTAMP(), ${f})`).alias("now_gmt"))
+        .expression(sql::expr(`DATE_FORMAT(CONVERT_TZ(NULLIF({}, ''), NULLIF(option_value, ''), '+00:00'), ${f})`, [local]).alias("local_as_gmt"))
+        .expression(sql::expr(`DATE_FORMAT(CONVERT_TZ(NULLIF({}, ''), '+00:00', NULLIF(option_value, '')), ${f})`, [gmt]).alias("gmt_as_local"))
+        .where(sql::expr("option_name = 'timezone_string'"))

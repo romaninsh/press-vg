@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: wp
+title: User meta
+table: wp_usermeta
+columns:
+  - { name: umeta_id, label: "#", type: int, flags: [id, auto] }
+  - { name: user_id, label: User, type: int, flags: [mandatory], references: user }
+  - { name: user.user_login, label: Username, type: string }
+  - { name: meta_key, label: Key, type: string, flags: [title, searchable] }
+  - { name: meta_value, label: Value, type: string, flags: [searchable] }

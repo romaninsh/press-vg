@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# One old auto-draft deleted for good (wp_delete_auto_drafts), run by
+# workflow/cleanup_auto_drafts.yaml; the post being gone takes the row out of the set.
+# Idempotent: a second run finds nothing to delete. Spec: notes/cleanup-workflow.md (08).
+kind: script
+table: cleanup_auto_draft
+label: Delete old auto-draft
+returns:
+  deleted: { type: int }
+body: |
+  actions.post_purge(#{ ids: `${row.ID}` })

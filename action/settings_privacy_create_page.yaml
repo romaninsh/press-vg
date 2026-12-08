@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Privacy Settings: "Create" (options-privacy.php create-privacy-page): a draft page "Privacy
+# Policy" made like every new page (lib/wp.rhai), with a short starter text of our own (not
+# WordPress's suggested policy), set as the privacy policy page. The web app opens its editor.
+# Spec: agents/chunks/06-settings/notes/settings-privacy.md.
+kind: script
+label: Create Privacy Policy page
+atomic: true
+returns:
+  id: { type: int }
+body: |
+  import "wp" as wp;
+  import "wp_options" as wo;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  wo::require_manage_options(who.caps);
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock") };
+  let ctx = wp::post_ctx(db, who.me);
+  let content = "<h2>Who we are</h2>\n<p>Say who runs this site and how people can reach you.</p>\n"
+    + "<h2>What personal data we collect and why</h2>\n<p>List what you collect (comments, forms, cookies, statistics) and what you use it for.</p>\n"
+    + "<h2>How long we keep your data</h2>\n<p>Say how long each kind of data is kept.</p>\n"
+    + "<h2>Your rights</h2>\n<p>Explain how people can see, export or erase the data you hold about them.</p>";
+  let id = wp::insert_auto_draft_of(db, who.me, ctx, "page");
+  wp::write_post(db, id, #{ post_status: "draft", post_title: "Privacy Policy", post_content: content }, ctx);
+  wo::set(db.option, "wp_page_for_privacy_policy", `${id}`);
+  #{ id: id }

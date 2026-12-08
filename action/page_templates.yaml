@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The theme's page templates for the Template dropdowns (editor, Quick Edit, Bulk Edit).
+# Spec: agents/chunks/02-pages/notes/page-attributes.md.
+kind: script
+label: Page templates
+returns:
+  templates: { type: array }
+body: |
+  import "wp" as wp;
+  let t = wp::page_templates();
+  let out = [#{ slug: "default", label: t["default"] }];
+  for k in t.keys() { if k != "default" { out.push(#{ slug: k, label: t[k] }); } }
+  #{ templates: out }

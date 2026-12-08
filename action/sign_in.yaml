@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Web admin sign-in. Accepts the password `demo` for every existing user, by login or email
+# (the user's decision until WordPress hashes can be verified: FEEDBACK.md).
+# Every person whose capabilities include `read` may enter (all five roles); people with no
+# role are refused as WordPress refuses them. The session carries the role and every
+# capability (chunk 05, notes/roles-and-capabilities.md).
+kind: script
+rate_limit: { per_second: 2, burst: 10 }
+params:
+  login: { type: string, label: Username or Email Address }
+  password: { type: string, label: Password }
+returns:
+  token: { type: string }
+  display_name: { type: string }
+  user_id: { type: int }
+  role: { type: string }
+  caps: { type: array }
+body: |
+  import "wp" as wp;
+  let login = `${args.login ?? ""}`;
+  login.trim();
+  if login == "" || args.password == () { fail("Enter your username and password"); }
+  let id = session.check_password(#{ user_login: login }, args.password, "demo_pass");
+  if id == () {
+    id = session.check_password(#{ user_email: login }, args.password, "demo_pass");
+  }
+  if id == () { fail("Unknown username or wrong password"); }
+  let uid = parse_int(`${id}`);
+  let pc = wp::person_caps(table("option"), table("usermeta"), uid);
+  if !wp::can(pc.caps, "read") { fail("Sorry, you are not allowed to access this page."); }
+  let person = session.identity(id);
+  let token = session.create(id, #{
+    user_login: person.user_login,
+    display_name: person.display_name,
+    role: pc.role,
+    caps: pc.caps,
+  });
+  let list = [];
+  for c in pc.caps.split(",") { if c != "" { list.push(c); } }
+  #{ token: token, display_name: person.display_name, user_id: uid, role: pc.role, caps: list }

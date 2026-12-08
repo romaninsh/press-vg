@@ -1,0 +1,32 @@
+# Chunk 03 media: browser uploads PUT their bytes to a signed URL (media_upload_start's
+# presign_put). The web admin keeps only the path and query, so base_url only has to be a valid
+# address; the key is a random local one (SECRET_FILES_ROUTE_KEY in .env, never committed).
+# local: the developer's machine, the composer stack's MySQL (reads .env.local).
+profiles:
+  local: { local: true }
+files_route:
+  base_url: http://127.0.0.1:59861
+  secret: ${secret.files_route_key}
+session:
+  table: session
+  identity: admin_identity
+  password_schemes: [pbkdf2_sha512]
+  valid: >-
+    (session.assumed || session.expires_at > now())
+  principal: |
+    if identity == () {
+      #{ name: session.display_name ?? "desktop" }
+    } else {
+      #{ name: identity.display_name, id: session.user_id }
+    }
+  signed_out: [sign_in]
+  recheck_seconds: 30
+  fields:
+    user_id: {}
+    user_login: {}
+    display_name: {}
+    role: {}
+    # every WordPress capability of the person, copied at sign-in: ",read,edit_posts,...,"
+    # (chunk 05 roles-and-capabilities.md); "*" = all (the desktop)
+    caps: {}
+  desktop: '#{ user_id: 1, user_login: "desktop", display_name: user, role: "administrator", caps: ",*," }'

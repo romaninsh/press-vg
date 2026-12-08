@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for term_update (term taxonomies page row action "Edit term…").
+kind: form
+dialog:
+  title: "Edit term #${row.term_taxonomy_id}"
+  confirm_label: Update
+form:
+  fields:
+    - { name: id, type: int, label: Term, default: "${row.term_taxonomy_id}", readonly: true }
+    - { name: name, type: string, label: Name, required: false }
+    - { name: slug, type: string, label: Slug, required: false }
+    - { name: parent_id, type: int, label: "Parent (term_taxonomy id, 0 = none)", required: false }
+    - { name: description, type: string, label: Description, multiline: true, required: false }

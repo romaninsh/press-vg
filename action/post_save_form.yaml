@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for post_save (posts page row action "Save…"). Empty optional fields are left
+# out, so post_save keeps the stored value.
+kind: form
+dialog:
+  title: "Save post #${row.ID}"
+  confirm_label: Save
+form:
+  fields:
+    - { name: id, type: int, label: Post, default: "${row.ID}", readonly: true }
+    - { name: intent, type: string, label: Button, choices: [draft, pending, publish, update], default: update }
+    - { name: post_status, type: string, label: Status, choices: [publish, future, pending, draft], required: false }
+    - { name: post_title, type: string, label: Title, required: false }
+    - { name: post_content, type: string, label: Content, multiline: true, required: false }
+    - { name: post_excerpt, type: string, label: Excerpt, multiline: true, required: false }
+    - { name: post_name, type: string, label: Slug, required: false }
+    - { name: visibility, type: string, label: Visibility, choices: [public, password, private], required: false }
+    - { name: post_password, type: string, label: Password, required: false }
+    - { name: sticky, type: bool, label: Stick to the front page, required: false }
+    - { name: date, type: string, label: "Date (YYYY-MM-DD HH:MM:SS)", required: false }
+    - { name: category_ids, type: string, label: "Category ids (term_taxonomy, comma-separated)", required: false }
+    - { name: tags, type: string, label: "Tags, comma-separated", required: false }
+    - { name: allow_comments, type: bool, label: Allow comments, required: false }
+    - { name: allow_pings, type: bool, label: Allow pings, required: false }
+    - { name: post_author, type: int, label: Author (user id), required: false }
+    - { name: post_parent, type: int, label: "Parent page id (pages; 0 = none)", required: false }
+    - { name: menu_order, type: int, label: "Order (pages)", required: false }
+    - { name: page_template, type: string, label: "Template (pages)", choices: [default, page-no-title], required: false }

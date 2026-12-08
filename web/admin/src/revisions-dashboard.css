@@ -1,0 +1,100 @@
+/* Chunk 08 revisions, autosave and edit locks; chunk 10 dashboard widgets. */
+
+/* ---------------------------------------------------------------- editor */
+.misc-pub-revisions b { font-weight: 600; }
+#post-status-info .autosave-message { color: #646970; margin-right: 8px; }
+.notice .help { display: block; margin-top: 4px; color: #646970; font-size: 12px; }
+ul.post-revisions { margin: 0; padding: 0; list-style: none; }
+ul.post-revisions li { margin: 0 0 8px; line-height: 24px; }
+ul.post-revisions .avatar { vertical-align: middle; margin-right: 4px; }
+
+/* lock dialogs */
+.notification-dialog-wrap { position: fixed; inset: 0; z-index: 1000050; display: flex; align-items: center; justify-content: center; }
+.notification-dialog-background { position: absolute; inset: 0; background: rgba(0,0,0,.7); }
+.notification-dialog { position: relative; max-width: 450px; width: calc(100% - 40px); background: #fff; box-shadow: 0 3px 6px rgba(0,0,0,.3); padding: 25px 25px 20px; font-size: 14px; line-height: 1.5; }
+.post-locked-message { display: grid; grid-template-columns: 64px 1fr; gap: 0 20px; align-items: start; }
+.post-locked-message > p { grid-column: 2; margin: 0 0 12px; }
+.post-locked-avatar { grid-row: span 3; }
+.locked-saving { color: #646970; }
+
+/* lists */
+tr.wp-locked .locked-indicator { display: inline-block; margin-left: 6px; color: #646970; }
+.locked-info { display: flex; align-items: center; gap: 6px; color: #646970; font-size: 13px; margin: 2px 0 4px; }
+
+/* ---------------------------------------------------------------- compare revisions */
+.revisions-wrap .long-header { padding-right: 0; }
+.revisions-back { display: inline-block; margin: 0 0 16px; text-decoration: none; }
+.revisions-control-frame { background: #fff; border: 1px solid #c3c4c7; padding: 12px 16px; margin: 0 0 16px; }
+.revisions-controls { position: relative; padding-top: 28px; }
+.revision-toggle-compare-mode { position: absolute; top: 0; right: 0; }
+.revisions-buttons { display: flex; justify-content: space-between; margin: 0 0 10px; }
+.wp-slider { position: relative; height: 26px; margin: 4px 8px 12px; }
+.wp-slider-track { position: absolute; left: 0; right: 0; top: 11px; height: 4px; background: #dcdcde; border-radius: 2px; }
+.revisions-tick { position: absolute; top: 4px; width: 1px; height: 18px; background: #a7aaad; transform: translateX(-0.5px); cursor: help; }
+.wp-slider-handle { position: absolute; left: -8px; right: -8px; top: 0; width: calc(100% + 16px); height: 26px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; pointer-events: none; }
+.wp-slider-handle::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 16px; height: 22px; border-radius: 3px; background: #2271b1; border: 1px solid #135e96; cursor: grab; }
+.wp-slider-handle::-moz-range-thumb { pointer-events: auto; width: 16px; height: 22px; border-radius: 3px; background: #2271b1; border: 1px solid #135e96; cursor: grab; }
+.wp-slider-handle::-webkit-slider-runnable-track { background: transparent; }
+.wp-slider-handle.from-handle::-webkit-slider-thumb { background: #72aee6; }
+.wp-slider-handle.from-handle::-moz-range-thumb { background: #72aee6; }
+.revisions-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-top: 1px solid #f0f0f1; padding-top: 12px; }
+.diff-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; }
+.diff-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+.diff-title .byline { font-weight: 400; }
+.diff-title .author-name { font-weight: 600; }
+.diff-title .time-ago { color: #646970; margin-left: 6px; }
+.diff-title .date { color: #646970; }
+.revisions-diff { background: #fff; border: 1px solid #c3c4c7; padding: 8px 16px 16px; }
+.diff-section h3 { font-size: 14px; margin: 16px 0 6px; }
+table.diff { width: 100%; border-collapse: collapse; table-layout: fixed; font-family: Consolas, Monaco, monospace; font-size: 13px; }
+table.diff th { text-align: left; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 600; padding: 4px 8px; color: #50575e; }
+table.diff td { padding: 3px 8px; vertical-align: top; white-space: pre-wrap; word-wrap: break-word; overflow-wrap: anywhere; }
+table.diff .diff-deletedline { background: #fcf0f1; }
+table.diff .diff-addedline { background: #edfaef; }
+table.diff .diff-deletedline del { background: #ffabaf; text-decoration: none; }
+table.diff .diff-addedline ins { background: #68de7c; text-decoration: none; }
+
+/* ---------------------------------------------------------------- dashboard */
+#dashboard-widgets.dash-columns-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#dashboard-widgets.dash-columns-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.meta-box-sortables { min-height: 40px; }
+#dashboard-widgets.is-dragging .meta-box-sortables { outline: 1px dashed #c3c4c7; min-height: 120px; }
+#dashboard-widgets.is-dragging .empty-container::after { content: attr(data-emptystring); display: block; padding: 40px 0; text-align: center; color: #646970; }
+.postbox .handle-actions { display: flex; align-items: center; }
+.postbox .handle-actions button { width: 32px; height: 36px; border: 0; background: none; color: #787c82; cursor: pointer; font-size: 14px; }
+.postbox .handle-actions button:disabled { color: #dcdcde; cursor: default; }
+.postbox .hndle[draggable="true"] { cursor: move; flex: 1; }
+
+.welcome-panel { position: relative; margin: 16px 0 0; background: #fff; border: 1px solid #c3c4c7; padding: 24px 32px 28px; }
+.welcome-panel-close { position: absolute; top: 10px; right: 12px; border: 0; background: none; color: #2271b1; cursor: pointer; font-size: 13px; }
+.welcome-panel-header h2 { margin: 0 0 4px; font-size: 24px; font-weight: 400; }
+.welcome-panel-header p { margin: 0 0 16px; color: #50575e; }
+.welcome-panel-column-container { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.welcome-panel-column h3 { margin: 0 0 6px; font-size: 16px; }
+.welcome-panel-column p { margin: 0 0 8px; color: #50575e; }
+
+#activity-widget .activity-block { border-bottom: 1px solid #f0f0f1; padding: 0 0 8px; margin: 0 0 8px; }
+#activity-widget h3 { font-size: 14px; font-weight: 400; color: #1d2327; margin: 8px 0; }
+#activity-widget ul { list-style: none; margin: 0; padding: 0; }
+#future-posts li span, #published-posts li span { display: inline-block; min-width: 150px; color: #646970; margin-right: 5px; }
+#future-posts li, #published-posts li { margin: 0 0 6px; }
+#the-comment-list .comment { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid #f0f0f1; }
+#the-comment-list .comment.unapproved { background: #fcf9e8; }
+#the-comment-list .comment-meta { margin: 0; }
+#the-comment-list blockquote { margin: 4px 0; }
+#the-comment-list blockquote p { margin: 0; }
+#the-comment-list .row-actions { margin: 2px 0 0; visibility: hidden; }
+#the-comment-list .comment:hover .row-actions, #the-comment-list .comment:focus-within .row-actions { visibility: visible; }
+#the-comment-list .undo-inside { padding: 4px 0; }
+.dashboard-comment-wrap { flex: 1; min-width: 0; }
+.reply-table { width: 100%; }
+#activity-widget .subsubsub { float: none; margin: 8px 0 0; }
+.no-activity p { color: #646970; font-size: 14px; text-align: center; padding: 20px 0; }
+
+#dashboard_quick_press .drafts { border-top: 1px solid #f0f0f1; margin-top: 12px; padding-top: 4px; position: relative; }
+#dashboard_quick_press .drafts h2 { font-size: 14px; font-weight: 400; margin: 8px 0; }
+#dashboard_quick_press .drafts .view-all { position: absolute; right: 0; top: 0; margin: 8px 0; }
+#dashboard_quick_press .drafts ul { list-style: none; margin: 0; padding: 0; }
+#dashboard_quick_press .drafts li { margin: 0 0 8px; }
+#dashboard_quick_press .drafts time { color: #646970; margin-left: 4px; }
+#dashboard_quick_press .drafts p { margin: 2px 0 0; color: #50575e; }

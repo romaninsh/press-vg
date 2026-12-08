@@ -1,0 +1,109 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The web admin's Pages list: one row per wp_posts row of type 'page', in WordPress's tree
+# order (menu order, then title, children right under their parent). Read-only; writes go
+# through the post_* actions. Spec: agents/chunks/02-pages/notes/pages-list.md.
+#
+# tree_key: one segment per ancestor from the root down, then the page itself, joined by '/'.
+#   A segment is LPAD(menu_order + 2^31, 10) + HEX(WEIGHT_STRING(title)) + '!' + LPAD(ID, 20):
+#   the collation's own sort weights, so ordering the key as text gives
+#   ORDER BY menu_order, post_title per level. A page's descendants' keys start with its key.
+#   Ancestors are followed 8 levels deep; a deeper page counts as depth 8 and sorts under its
+#   8th ancestor. A page that is its own parent is shown at level 0.
+# page_state: front / posts / privacy (comma list) from the Reading and Privacy options.
+# Dates are WordPress local time, kept as text.
+datasource: wp
+title: Admin page
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: post_title, label: Title, type: string, flags: [title] }
+  - { name: post_status, label: Status, type: string }
+  - { name: post_author, label: Author, type: int }
+  - { name: author_name, label: Author, type: string }
+  - { name: post_name, label: Slug, type: string }
+  - { name: post_password, type: string }
+  - { name: comment_status, type: string }
+  - { name: ping_status, type: string }
+  - { name: guid, type: string }
+  - { name: post_date, label: Date, type: string }
+  - { name: post_modified, label: Modified, type: string }
+  - { name: month, label: Month, type: string }
+  - { name: has_password, type: int }
+  - { name: comment_count, label: Comments, type: int }
+  - { name: pending_comments, label: Pending comments, type: int }
+  - { name: post_parent, label: Parent, type: int }
+  - { name: parent_title, label: Parent, type: string }
+  - { name: menu_order, label: Order, type: int }
+  - { name: depth, type: int }
+  - { name: tree_key, type: string }
+  - { name: page_template, label: Template, type: string }
+  - { name: page_state, type: string }
+  - { name: haystack, type: string }
+# Reads per role (chunk 05, roles-and-capabilities.md): no edit_pages -> no rows; without
+# read_private_pages, other people's private pages are hidden.
+invariants:
+  ID:
+    script: |
+      let c = session.caps ?? "";
+      if !c.contains(",*,") {
+        if !c.contains(",edit_pages,") {
+          table.where("ID", 0);
+        } else if !c.contains(",read_private_pages,") {
+          table.where(|t| or(t.where("post_status", "in", ["publish", "future", "draft", "pending", "trash", "auto-draft", "inherit"]),
+                             t.where("post_author", session.user_id)));
+        }
+      }
+mysql:
+  rhai: |
+    let seg = |a| `CONCAT(LPAD(${a}.menu_order + 2147483648, 10, '0'), HEX(WEIGHT_STRING(LEFT(${a}.post_title, 64))), '!', LPAD(${a}.ID, 20, '0'))`;
+    let inner = sql::select().from_as("wp_posts", "p0");
+    let segs = [];
+    for i in 1..9 {
+        let a = `p${i}`;
+        let b = `p${i - 1}`;
+        inner = inner.left_join("wp_posts", a, sql::expr(`${a}.ID = ${b}.post_parent AND ${a}.ID <> ${b}.ID`));
+    }
+    let present = "0";
+    let key_list = seg.call("p8");
+    for i in 1..9 { key_list += ", " + seg.call(`p${8 - i}`); }
+    for i in 1..9 { present += ` + (p${i}.ID IS NOT NULL)`; }
+    let num = |name| `(SELECT CAST(o.option_value AS UNSIGNED) FROM wp_options o WHERE o.option_name = '${name}' LIMIT 1)`;
+    let opt = |name| `(SELECT o.option_value FROM wp_options o WHERE o.option_name = '${name}' LIMIT 1)`;
+    let state = `CONCAT_WS(',',
+        IF(${opt.call("show_on_front")} = 'page' AND ${num.call("page_on_front")} = p0.ID, 'front', NULL),
+        IF(${opt.call("show_on_front")} = 'page' AND ${num.call("page_for_posts")} = p0.ID, 'posts', NULL),
+        IF(${num.call("wp_page_for_privacy_policy")} = p0.ID, 'privacy', NULL))`;
+    inner = inner
+        .expression(sql::expr("p0.ID").alias("ID"))
+        .expression(sql::expr("p0.post_title").alias("post_title"))
+        .expression(sql::expr("p0.post_status").alias("post_status"))
+        .expression(sql::expr("p0.post_author").alias("post_author"))
+        .expression(sql::expr("COALESCE((SELECT u.display_name FROM wp_users u WHERE u.ID = p0.post_author), '')").alias("author_name"))
+        .expression(sql::expr("p0.post_name").alias("post_name"))
+        .expression(sql::expr("p0.post_password").alias("post_password"))
+        .expression(sql::expr("p0.comment_status").alias("comment_status"))
+        .expression(sql::expr("p0.ping_status").alias("ping_status"))
+        .expression(sql::expr("p0.guid").alias("guid"))
+        .expression(sql::expr("DATE_FORMAT(p0.post_date, '%Y-%m-%d %H:%i:%s')").alias("post_date"))
+        .expression(sql::expr("DATE_FORMAT(p0.post_modified, '%Y-%m-%d %H:%i:%s')").alias("post_modified"))
+        .expression(sql::expr("DATE_FORMAT(p0.post_date, '%Y%m')").alias("month"))
+        .expression(sql::expr("CAST(p0.post_password <> '' AS SIGNED)").alias("has_password"))
+        .expression(sql::expr("CAST(p0.comment_count AS SIGNED)").alias("comment_count"))
+        .expression(sql::expr("CAST((SELECT COUNT(*) FROM wp_comments c WHERE c.comment_post_ID = p0.ID AND c.comment_approved = '0' AND c.comment_type <> 'note') AS SIGNED)").alias("pending_comments"))
+        .expression(sql::expr("p0.post_parent").alias("post_parent"))
+        .expression(sql::expr("COALESCE(p1.post_title, '')").alias("parent_title"))
+        .expression(sql::expr("p0.menu_order").alias("menu_order"))
+        .expression(sql::expr(`CAST(${present} AS SIGNED)`).alias("depth"))
+        .expression(sql::expr(`CONCAT_WS('/', ${key_list})`).alias("tree_key"))
+        .expression(sql::expr("COALESCE((SELECT pm.meta_value FROM wp_postmeta pm WHERE pm.post_id = p0.ID AND pm.meta_key = '_wp_page_template' LIMIT 1), 'default')").alias("page_template"))
+        .expression(sql::expr(state).alias("page_state"))
+        .expression(sql::expr("CONCAT_WS(' ', p0.post_title, p0.post_excerpt, p0.post_content)").alias("haystack"))
+        .where(sql::expr("p0.post_type = 'page'"));
+    let q = sql::select().from_as(inner, "pg");
+    for c in ["ID", "post_title", "post_status", "post_author", "author_name", "post_name", "post_password",
+              "comment_status", "ping_status", "guid", "post_date", "post_modified", "month", "has_password",
+              "comment_count", "pending_comments", "post_parent", "parent_title", "menu_order", "depth",
+              "tree_key", "page_template", "page_state", "haystack"] {
+        q = q.field(c);
+    }
+    q

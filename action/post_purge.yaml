@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The cleanup's Delete Permanently (wp_delete_post(id, true) from wp_delete_auto_drafts and
+# wp_scheduled_delete): only auto-drafts and rows in the Trash, of any type except attachments
+# (files are chunk 03's media_delete) and revisions; others are skipped. Revisions, meta,
+# comments and terms go with the row (wp::delete_post). Desktop, workflows and administrators.
+# Spec: agents/chunks/08-revisions/notes/cleanup-workflow.md.
+kind: script
+label: Delete Permanently
+atomic: true
+params:
+  ids: { type: string, label: "Post ids, comma-separated" }
+returns:
+  deleted: { type: int }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !(who.desktop || wp::can(who.caps, "manage_options")) { fail("Sorry, you are not allowed to delete this item."); }
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock") };
+  let done = 0;
+  for id in wp::parse_ids(args.ids) {
+    let p = db.post.get(id);
+    if p == () { continue; }
+    if !["auto-draft", "trash"].contains(p.post_status) { continue; }
+    if ["attachment", "revision"].contains(p.post_type) { continue; }
+    if wp::delete_post(db, id) { done += 1; }
+  }
+  #{ deleted: done }

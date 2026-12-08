@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Chunk 07 public site: approved comments (and pings) on published, unprotected posts and
+# pages. Never the email, IP or user agent. by_post_author: written by the post's author
+# (user_id). Oldest first; the page nests them by comment_parent. Served as `comments`.
+datasource: wp
+title: Site comment
+id_column: comment_ID
+columns:
+  - { name: comment_ID, type: int, flags: [id] }
+  - { name: comment_post_ID, type: int }
+  - { name: comment_parent, type: int }
+  - { name: comment_author, type: string, flags: [title] }
+  - { name: comment_author_url, type: string }
+  - { name: comment_date, type: string }
+  - { name: comment_content, type: string }
+  - { name: comment_type, type: string }
+  - { name: by_post_author, type: int }
+deny:
+  actions: [insert, update, delete, delete_all, import]
+mysql:
+  rhai: |
+    let inner = sql::select()
+        .from_as("wp_comments", "c")
+        .left_join("wp_posts", "p", sql::expr("p.ID = c.comment_post_ID"))
+        .expression(sql::expr("c.comment_ID").alias("comment_ID"))
+        .expression(sql::expr("c.comment_post_ID").alias("comment_post_ID"))
+        .expression(sql::expr("c.comment_parent").alias("comment_parent"))
+        .expression(sql::expr("c.comment_author").alias("comment_author"))
+        .expression(sql::expr("c.comment_author_url").alias("comment_author_url"))
+        .expression(sql::expr("DATE_FORMAT(c.comment_date, '%Y-%m-%d %H:%i:%s')").alias("comment_date"))
+        .expression(sql::expr("c.comment_content").alias("comment_content"))
+        .expression(sql::expr("c.comment_type").alias("comment_type"))
+        .expression(sql::expr("CAST(c.user_id <> 0 AND c.user_id = p.post_author AS SIGNED)").alias("by_post_author"))
+        .where(sql::expr("c.comment_approved = '1' AND c.comment_type IN ('comment', 'pingback', 'trackback', '') AND p.post_type IN ('post', 'page') AND p.post_status = 'publish' AND p.post_password = ''"));
+    let q = sql::select().from_as(inner, "sc");
+    for c in ["comment_ID", "comment_post_ID", "comment_parent", "comment_author", "comment_author_url", "comment_date",
+              "comment_content", "comment_type", "by_post_author"] { q = q.field(c); }
+    q

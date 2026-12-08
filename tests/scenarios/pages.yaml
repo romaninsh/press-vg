@@ -1,0 +1,191 @@
+# Chunk 02 Pages: business rules of trash / restore / delete, page attributes, quick and bulk edit.
+# Specs: agents/chunks/02-pages/notes/*.md.
+#
+# Actions used (chunk 01's, generalised to pages):
+#   post_trash   { ids: "1,2" }        post_restore { ids }        post_delete { ids }
+#   post_save    { id, post_parent?, menu_order?, page_template?, post_name? }  (editor save;
+#                 fields not given stay as stored)
+#   post_quick_edit { id, post_parent?, menu_order?, page_template?, allow_comments? }
+#   post_bulk_edit  { ids, post_parent ("-1" = no change), page_template ("-1" = no change) }
+#                   -> #{ updated, skipped (count), skipped_titles }
+# Checked against chunk 01's actions (02 questions.md, Implementer decisions).
+# Clock 2026-03-01T10:00:00Z = unix 1772359200 (_wp_trash_meta_time).
+fixtures: pages
+vars:
+  home:      { record: post, id: 201 }
+  blog:      { record: post, id: 202 }
+  team:      { record: post, id: 203 }
+  alice:     { record: post, id: 204 }
+  privacy:   { record: post, id: 205 }
+  photo:     { record: post, id: 210 }
+  home_rev:  { record: post, id: 211 }
+  visitor_comment: { record: comment, id: 301 }
+  show_on_front:  { vista: option, where: { option_name: show_on_front } }
+  page_on_front:  { vista: option, where: { option_name: page_on_front } }
+  page_for_posts: { vista: option, where: { option_name: page_for_posts } }
+  privacy_option: { vista: option, where: { option_name: wp_page_for_privacy_policy } }
+  home_meta:      { vista: postmeta, where: { post_id: 201 } }
+  team_meta:      { vista: postmeta, where: { post_id: 203 } }
+  alice_meta:     { vista: postmeta, where: { post_id: 204 } }
+
+scenarios:
+  trash-front-page:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-03-01T10:00:00Z
+    steps:
+      - step: The editor moves the front page to the Trash
+        do: { action: post_trash, args: { ids: "201" } }
+        assert:
+          - home.post_status == "trash"
+          - home.post_name == "home__trashed"
+          - home_meta.where("meta_key", "_wp_trash_meta_status").first().meta_value == "publish"
+          - home_meta.where("meta_key", "_wp_trash_meta_time").first().meta_value == "1772359200"
+          - home_meta.where("meta_key", "_wp_desired_post_slug").first().meta_value == "home"
+          - show_on_front.first().option_value == "posts"
+          - page_on_front.first().option_value == "0"
+          - page_for_posts.first().option_value == "202"
+          - privacy_option.first().option_value == "205"
+          - team.post_parent == 201
+          - visitor_comment.comment_approved == "post-trashed"
+          - 'home_meta.where("meta_key", "_wp_trash_meta_comments_status").first().meta_value == "a:1:{i:301;s:1:\"1\";}"'
+          - home.comment_count == 1
+          - result.front_page_reset == true
+        what_if: [posts-page, privacy-page, not-a-page-or-post]
+      - step: The editor restores it, as a draft, with its comment back
+        clock: +1h
+        do: { action: post_restore, args: { ids: "201" } }
+        assert:
+          - home.post_status == "draft"
+          - home.post_name == "home"
+          - home_meta.where("meta_key", "_wp_trash_meta_status").count() == 0
+          - home_meta.where("meta_key", "_wp_trash_meta_time").count() == 0
+          - home_meta.where("meta_key", "_wp_trash_meta_comments_status").count() == 0
+          - visitor_comment.comment_approved == "1"
+          - show_on_front.first().option_value == "posts"
+          - page_on_front.first().option_value == "0"
+      - step: The editor trashes it again
+        do: { action: post_trash, args: { ids: "201" } }
+        assert:
+          - home.post_status == "trash"
+      - step: The editor deletes it permanently; its sub-page and attachment move up to its parent
+        do: { action: post_delete, args: { ids: "201" } }
+        assert:
+          - home == ()
+          - team.post_parent == 0
+          - alice.post_parent == 203
+          - photo.post_parent == 0
+          - home_rev == ()
+          - visitor_comment == ()
+          - home_meta.count() == 0
+          - privacy_option.first().option_value == "205"
+
+  posts-page:
+    steps:
+      - step: The editor moves the posts page to the Trash
+        do: { action: post_trash, args: { ids: "202" } }
+        assert:
+          - blog.post_status == "trash"
+          - page_for_posts.first().option_value == "0"
+          - show_on_front.first().option_value == "page"
+          - page_on_front.first().option_value == "201"
+
+  privacy-page:
+    steps:
+      - step: The editor moves the privacy policy page to the Trash; the setting stays
+        do: { action: post_trash, args: { ids: "205" } }
+        assert:
+          - privacy.post_status == "trash"
+          - privacy_option.first().option_value == "205"
+          - show_on_front.first().option_value == "page"
+      - step: The editor deletes it permanently; the privacy policy setting is cleared
+        do: { action: post_delete, args: { ids: "205" } }
+        assert:
+          - privacy == ()
+          - privacy_option.first().option_value == "0"
+
+  not-a-page-or-post:
+    steps:
+      - step: An attachment id sent to post_trash is left alone
+        do: { action: post_trash, args: { ids: "210" } }
+        assert:
+          - photo.post_status == "inherit"
+          - result.moved == 0
+
+  attributes:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-03-01T10:00:00Z
+    steps:
+      - step: The editor moves Alice under Blog, order 2, with the Page No Title template
+        do: { action: post_save, args: { id: 204, post_parent: 202, menu_order: 2, page_template: page-no-title } }
+        assert:
+          - alice.post_parent == 202
+          - alice.menu_order == 2
+          - alice_meta.where("meta_key", "_wp_page_template").count() == 1
+          - alice_meta.where("meta_key", "_wp_page_template").first().meta_value == "page-no-title"
+        what_if: [parent-loop, parent-self, invalid-template, sibling-slug]
+      - step: The editor sets the default template again; the meta row is updated, not added
+        do: { action: post_save, args: { id: 204, page_template: default } }
+        assert:
+          - alice_meta.where("meta_key", "_wp_page_template").count() == 1
+          - alice_meta.where("meta_key", "_wp_page_template").first().meta_value == "default"
+          - alice.post_parent == 202
+
+  parent-loop:
+    steps:
+      - step: Home can't go under its own grandchild
+        do: { action: post_save, args: { id: 201, post_parent: 204 } }
+        fails: "can't be a sub-page of itself or of one of its sub-pages"
+
+  parent-self:
+    steps:
+      - step: A page can't be its own parent
+        do: { action: post_save, args: { id: 204, post_parent: 204 } }
+        fails: "can't be a sub-page of itself or of one of its sub-pages"
+
+  invalid-template:
+    steps:
+      - step: An unknown template is refused
+        do: { action: post_save, args: { id: 204, page_template: nope } }
+        fails: "Invalid page template."
+
+  sibling-slug:
+    steps:
+      - step: Alice moved under Home with the slug "team" gets "team-2" (Team is already there)
+        do: { action: post_save, args: { id: 204, post_parent: 201, post_name: team } }
+        assert:
+          - alice.post_name == "team-2"
+          - alice.post_parent == 201
+
+  quick-edit:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-03-01T10:00:00Z
+    steps:
+      - step: Quick edit makes Team a top-level page, order 4, default template, comments open
+        do: { action: post_quick_edit, args: { id: 203, post_parent: 0, menu_order: 4, page_template: default, allow_comments: true } }
+        assert:
+          - team.post_parent == 0
+          - team.menu_order == 4
+          - team.comment_status == "open"
+          - team.ping_status == "closed"
+          - team_meta.where("meta_key", "_wp_page_template").first().meta_value == "default"
+        what_if: [quick-edit-loop]
+
+  quick-edit-loop:
+    steps:
+      - step: Quick edit can't put Team under Alice, its own sub-page
+        do: { action: post_quick_edit, args: { id: 203, post_parent: 204, menu_order: 0, page_template: default, allow_comments: false } }
+        fails: "can't be a sub-page of itself or of one of its sub-pages"
+
+  bulk-edit-parent:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-03-01T10:00:00Z
+    steps:
+      - step: Bulk edit puts Home, Team and Privacy under Team; Team and its ancestor Home are skipped
+        do: { action: post_bulk_edit, args: { ids: "201,203,205", post_parent: 203, page_template: "-1" } }
+        assert:
+          - privacy.post_parent == 203
+          - home.post_parent == 0
+          - team.post_parent == 201
+          - result.updated == 1
+          - result.skipped == 2
+          - result.skipped_titles.len() == 2

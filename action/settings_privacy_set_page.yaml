@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Privacy Settings: "Use This Page" (options-privacy.php set-privacy-page). 0 removes the page.
+# Spec: agents/chunks/06-settings/notes/settings-privacy.md.
+kind: script
+label: Use This Page
+params:
+  page_id: { type: int, label: "Privacy Policy page (0 = none)" }
+returns:
+  message: { type: string }
+body: |
+  import "wp" as wp;
+  import "wp_options" as wo;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  wo::require_manage_options(who.caps);
+  let id = wo::absint(args.page_id);
+  if id != 0 {
+    let p = table("post").get(id);
+    if p == () || p.post_type != "page" || !["draft", "publish"].contains(p.post_status) { fail("Invalid page."); }
+  }
+  wo::set(table("option"), "wp_page_for_privacy_policy", `${id}`);
+  #{ message: if id == 0 { "Privacy Policy page removed." } else { "Privacy Policy page updated successfully." } }

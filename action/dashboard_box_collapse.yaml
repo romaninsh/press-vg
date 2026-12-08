@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A Dashboard box's "Show or hide panel" toggle: adds it to or removes it from
+# closedpostboxes_dashboard (serialized), keeping the other ids. Answers the
+# dashboard_prefs_get map. Spec: agents/chunks/10-dashboard/notes/screen-options.md.
+kind: script
+label: Show or hide panel
+atomic: true
+params:
+  box: { type: string, label: "Box (dashboard_right_now, dashboard_activity, dashboard_quick_press)" }
+  closed: { type: bool, label: Collapsed }
+returns:
+  hidden: { type: string }
+  closed: { type: string }
+  normal: { type: string }
+  side: { type: string }
+  column3: { type: string }
+  column4: { type: string }
+  welcome: { type: int }
+body: |
+  import "wp" as wp;
+  import "dashboard" as dash;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let db = #{ usermeta: table("usermeta"), option: table("option"), user: table("user") };
+  dash::check_box(args.box);
+  dash::toggle_in_list(db, who.me, "closedpostboxes_dashboard", `${args.box}`, args.closed == true);
+  dash::prefs(db, who.me)

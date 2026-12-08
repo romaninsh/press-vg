@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for user_delete (page/users.yaml row action "Delete…").
+kind: form
+dialog:
+  title: "Delete user ${row.user_login}"
+  description: "The user is deleted permanently. Choose what happens to their posts and links."
+  confirm_label: Confirm Deletion
+  cancel_label: Keep user
+  confirm_style: danger
+form:
+  fields:
+    - { name: id, type: int, label: User, default: "${row.ID}", readonly: true }
+    - { name: content, type: string, label: "Content owned by this user", choices: [reassign, delete], required: false }
+    - { name: reassign_to, type: int, label: "Attribute all content to (user id)", required: false }

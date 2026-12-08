@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Term meta
+body:
+  - kind: binder
+    name: termmeta
+    observe: termmeta
+    params:
+      columns:
+        meta_id: { label: "#", width: 60 }
+        term.name: { label: Term }
+        meta_key: { label: Key, pin: true }
+        meta_value: { label: Value, width: 400 }
+      default_sort: { column: meta_id, direction: desc }

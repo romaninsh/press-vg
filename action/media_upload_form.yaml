@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for media_upload_desktop (page/media.yaml toolbar "Upload…").
+kind: form
+dialog: { title: Upload Media, confirm_label: Upload }
+form:
+  fields:
+    - { name: file, type: file, label: File, max_size: 20MB }
+    - { name: post_id, type: int, label: "Attach to post or page (id, empty for none)", required: false }

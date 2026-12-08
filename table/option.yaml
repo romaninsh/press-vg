@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: wp
+title: Option
+table: wp_options
+columns:
+  - { name: option_id, label: "#", type: int, flags: [id, auto] }
+  - { name: option_name, label: Name, type: string, flags: [title, mandatory, searchable] }
+  - { name: option_value, label: Value, type: string, flags: [searchable] }
+  - { name: autoload, label: Autoload, type: string, default: auto,
+      enum: ["on", "off", auto, auto-on, auto-off, "yes", "no"] }

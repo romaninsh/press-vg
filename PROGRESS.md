@@ -1,0 +1,23 @@
+# Progress
+- [x] 0 Brief: who it's for and what it copies
+- [x] 1 Outline: WordPress tables on the shared MySQL, a desktop page each
+- [x] 2 Sample data: a WordPress install with posts, pages, comments, users
+- [x] 3 Working pages: wp-admin look-alike and public React site, chunk by chunk
+  - [x] Prototype: sign-in, admin shell, Posts list, trash and restore
+  - [x] Specs written for every chunk (features, notes, scenarios)
+  - [x] 01 Posts: editor, quick edit, bulk edit, categories, tags, minimal dashboard
+  - [x] 02 Pages
+  - [x] 04 Comments and moderation
+  - [x] 05 Users, profile and roles
+  - [x] 06 Settings
+  - [x] 03 Media library and featured image
+  - [x] 07 Public site in the Twenty Twenty-Five look
+  - [x] 08 Revisions, autosave and post locks
+  - [x] 09 Menus (site navigation)
+  - [x] 10 Dashboard widgets
+  - [x] 11 Appearance: site identity and style
+- [x] 4 Quality
+- [x] 5 Rules and actions: WordPress save behaviour rebuilt
+- [x] 6 People and access: WordPress logins, roles and capabilities
+- [x] 7 Performance
+- [x] 8 Handover

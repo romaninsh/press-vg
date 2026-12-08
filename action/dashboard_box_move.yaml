@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Move up / Move down / drag of a Dashboard box: the box goes to `position` (0 = top) of
+# `column`, and the whole meta-box-order_dashboard is written (normal, side, column3, column4),
+# starting from the default places when nothing is stored. Ids we don't show stay where they
+# are. Answers the dashboard_prefs_get map.
+# Spec: agents/chunks/10-dashboard/notes/screen-options.md.
+kind: script
+label: Move box
+atomic: true
+params:
+  box: { type: string, label: "Box (dashboard_right_now, dashboard_activity, dashboard_quick_press)" }
+  column: { type: string, label: "Column (normal, side, column3, column4)" }
+  position: { type: int, label: "Position in the column (0 = top)" }
+returns:
+  hidden: { type: string }
+  closed: { type: string }
+  normal: { type: string }
+  side: { type: string }
+  column3: { type: string }
+  column4: { type: string }
+  welcome: { type: int }
+body: |
+  import "wp" as wp;
+  import "dashboard" as dash;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let db = #{ usermeta: table("usermeta"), option: table("option"), user: table("user") };
+  dash::check_box(args.box);
+  if !dash::columns().contains(`${args.column}`) { fail("Unknown column."); }
+  dash::move_box(db, who.me, who.caps, `${args.box}`, `${args.column}`, parse_int(`${args.position ?? 0}`));
+  dash::prefs(db, who.me)

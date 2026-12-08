@@ -1,0 +1,98 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Raw admin over wp_comments. Every chunk-04 action is reachable here (row entries call the
+# same actions the web admin calls, with the row's id).
+title: Comments
+body:
+  - kind: binder
+    name: comments
+    observe: comment
+    params:
+      columns:
+        comment_ID: { label: "#", width: 60 }
+        comment_author: { label: Author, pin: true }
+        comment_content: { label: Comment, width: 360 }
+        post.post_title: { label: In response to }
+        comment_approved:
+          label: Status
+          color:
+            success: ["1"]
+            warning: ["0"]
+            danger: [spam]
+            muted: [trash, post-trashed]
+          labels:
+            "1": Approved
+            "0": Pending
+            spam: Spam
+            trash: Trash
+            post-trashed: Post trashed
+        comment_type:
+          label: Type
+          color:
+            cyan: [pingback, trackback]
+        comment_date: { label: Submitted on }
+      default_sort: { column: comment_date, direction: desc }
+      toolbar:
+        - label: Recount comments
+          action: |
+            let r = actions.comment_recount(#{ post_ids: "" });
+            toast(`${r.posts} posts recounted`, "success");
+        - label: Empty Spam
+          action: |
+            if actions.confirm_empty(#{ title: "Empty Spam?", text: "Permanently delete every comment marked as spam? This can't be undone." }) {
+              let r = actions.comment_empty(#{ status: "spam", before_gmt: now().format("%Y-%m-%d %H:%M:%S") });
+              toast(`${r.done} comments permanently deleted`, "success");
+            }
+        - label: Empty Trash
+          action: |
+            if actions.confirm_empty(#{ title: "Empty Trash?", text: "Permanently delete every comment in the Trash? This can't be undone." }) {
+              let r = actions.comment_empty(#{ status: "trash", before_gmt: now().format("%Y-%m-%d %H:%M:%S") });
+              toast(`${r.done} comments permanently deleted`, "success");
+            }
+      row_actions:
+        - label: Approve
+          when: 'row.comment_approved == "0"'
+          action: |
+            actions.comment_approve(#{ ids: `${row.comment_ID}` });
+        - label: Unapprove
+          when: 'row.comment_approved == "1"'
+          action: |
+            actions.comment_unapprove(#{ ids: `${row.comment_ID}` });
+        - label: Reply…
+          when: 'row.comment_approved == "0" || row.comment_approved == "1"'
+          action: |
+            let f = actions.comment_reply_form(row);
+            let r = actions.comment_reply(f);
+            toast(`Reply #${r.comment_id} added`, "success");
+        - label: Quick Edit…
+          when: 'row.comment_approved == "0" || row.comment_approved == "1"'
+          action: |
+            let f = actions.comment_quick_edit_form(row);
+            actions.comment_quick_edit(f);
+        - label: Edit…
+          when: 'row.comment_approved != "trash" && row.comment_approved != "post-trashed"'
+          action: |
+            let f = actions.comment_save_form(row);
+            actions.comment_save(f);
+        - label: Spam
+          when: 'row.comment_approved != "spam" && row.comment_approved != "post-trashed"'
+          action: |
+            actions.comment_spam(#{ ids: `${row.comment_ID}` });
+        - label: Not Spam
+          when: 'row.comment_approved == "spam"'
+          action: |
+            actions.comment_unspam(#{ ids: `${row.comment_ID}` });
+        - label: Trash
+          when: 'row.comment_approved == "0" || row.comment_approved == "1"'
+          action: |
+            actions.comment_trash(#{ ids: `${row.comment_ID}` });
+        - label: Restore
+          when: 'row.comment_approved == "trash"'
+          action: |
+            actions.comment_restore(#{ ids: `${row.comment_ID}` });
+        - label: Delete Permanently
+          when: 'row.comment_approved == "spam" || row.comment_approved == "trash"'
+          action: |
+            if actions.confirm_delete(#{ title: `Delete comment by ${row.comment_author} permanently?`,
+                text: "The comment and its meta are removed. This can't be undone." }) {
+              actions.comment_delete(#{ ids: `${row.comment_ID}` });
+            }

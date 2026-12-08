@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Raw admin over wp_term_taxonomy. Categories and tags also get the chunk-01 term actions.
+title: Term taxonomies
+body:
+  - kind: binder
+    name: term_taxonomies
+    observe: term_taxonomy
+    params:
+      columns:
+        term_taxonomy_id: { label: "#", width: 60 }
+        term.name: { label: Name, pin: true }
+        taxonomy:
+          label: Taxonomy
+          color: { blue: [category], cyan: [post_tag], magenta: [nav_menu], yellow: ["wp_*"], muted: [post_format, link_category] }
+        parent: { label: "Parent #", tooltip: "term_taxonomy id of the parent term; 0 = top level" }
+        count: { label: Count, tooltip: "Published objects using the term (WordPress's cached count)" }
+      default_sort: { column: taxonomy, direction: asc }
+      toolbar:
+        - label: Add term…
+          action: |
+            let f = actions.term_add_form();
+            let r = actions.term_add(f);
+            toast(`Added #${r.id}`, "success");
+      row_actions:
+        - label: Edit term…
+          when: 'row.taxonomy == "category" || row.taxonomy == "post_tag"'
+          action: |
+            let f = actions.term_update_form(row);
+            actions.term_update(f);
+        - label: Delete term
+          when: 'row.taxonomy == "category" || row.taxonomy == "post_tag"'
+          action: |
+            let kind = if row.taxonomy == "category" { "category" } else { "tag" };
+            if actions.confirm_delete(#{ title: `Delete this ${kind} permanently?`,
+                text: "Posts keep their other terms; posts left without a category move to the default one. This can't be undone." }) {
+              let r = actions.term_delete(#{ ids: `${row.term_taxonomy_id}` });
+              toast(`${r.deleted} deleted`, "success");
+            }

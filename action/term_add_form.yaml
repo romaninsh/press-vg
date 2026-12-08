@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for term_add (term taxonomies page toolbar "Add term…").
+kind: form
+dialog:
+  title: Add category or tag
+  confirm_label: Add
+form:
+  fields:
+    - { name: taxonomy, type: string, label: Taxonomy, choices: [category, post_tag], default: category }
+    - { name: name, type: string, label: Name }
+    - { name: slug, type: string, label: Slug, required: false }
+    - { name: parent_id, type: int, label: "Parent (term_taxonomy id)", required: false }
+    - { name: description, type: string, label: Description, multiline: true, required: false }

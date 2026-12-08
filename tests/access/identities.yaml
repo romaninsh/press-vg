@@ -1,0 +1,13 @@
+# Who the access cases run as (chunk 05, roles-and-capabilities.md): the seed users through the
+# real sign-in (shared password `demo`), so their role and capabilities come from
+# wp_capabilities as for a web sign-in.
+admin:
+  demo: { sign_in: { action: sign_in, params: { login: demo, password: demo } } }
+editor:
+  maria: { sign_in: { action: sign_in, params: { login: maria, password: demo } } }
+author:
+  tom: { sign_in: { action: sign_in, params: { login: tom, password: demo } } }
+contributor:
+  leo: { sign_in: { action: sign_in, params: { login: leo, password: demo } } }
+subscriber:
+  sam: { sign_in: { action: sign_in, params: { login: sam, password: demo } } }

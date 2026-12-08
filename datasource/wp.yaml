@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+type: mysql
+description: The WordPress database, shared with the reference install. Structure unchanged.
+url: mysql://root:mysql@mysql:3306/wordpress

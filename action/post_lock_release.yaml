@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Leaving the editor (wp_ajax_wp_remove_post_lock): when the lock is yours it is set to expire
+# in 5 seconds ("<now - 150 + 5>:<you>"); anyone else's lock is left alone.
+# Spec: agents/chunks/08-revisions/notes/post-lock.md.
+kind: script
+label: Release edit lock
+atomic: true
+params:
+  post_id: { type: int, label: Post }
+returns:
+  released: { type: bool }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let db = #{ post: table("post"), meta: table("postmeta") };
+  let id = parse_int(`${args.post_id}`);
+  let v = wp::post_meta(db, id, "_edit_lock");
+  if v == () { return #{ released: false }; }
+  let parts = wp::text(v).split(":");
+  if parts.len() < 2 || parts[1] != `${who.me}` { return #{ released: false }; }
+  let t = wp::unix_now() - wp::lock_window() + 5;
+  wp::set_post_meta(db, id, "_edit_lock", `${t}:${who.me}`);
+  #{ released: true }

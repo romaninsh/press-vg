@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Appearance > Styles > Apply: the chosen style variation's stored form written verbatim into
+# the user's wp_global_styles post of the active theme (created when missing), as WordPress's
+# Site Editor saves it; post_modified now and a revision. "default" is Reset to Default
+# (empty styles and settings). Spec: agents/chunks/11-appearance/notes/style-variations.md.
+kind: script
+label: Apply
+atomic: true
+params:
+  slug: { type: string, label: Style }
+returns:
+  id: { type: int }
+body: |
+  import "wp" as wp;
+  import "navigation" as nav;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  nav::require_theme_options(who.caps);
+  let v = table("style_variation").get(`${args.slug ?? ""}`);
+  if v == () { fail("Unknown style."); }
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), option: table("option"),
+              clock: table("site_clock") };
+  let stylesheet = wp::option(db, "stylesheet", "twentytwentyfive");
+  let id = wp::ensure_global_styles_post(db, stylesheet, who.me);
+  let m = wp::modified_now(wp::site_tz(db), db.clock);
+  db.post.patch(id, #{ post_content: wp::text(v.content), post_modified: m.post_modified,
+                       post_modified_gmt: m.post_modified_gmt });
+  wp::save_revision(db, id, who.me);
+  #{ id: id }

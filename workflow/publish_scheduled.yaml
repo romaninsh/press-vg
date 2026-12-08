@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./workflow-schema-1.json
+# Scheduled posts published when due (WordPress's publish_future_post cron event, rebuilt on
+# the rows themselves: no `cron` option). The source is a query table comparing the GMT date
+# with the database clock, since a workflow's `where:` can't call now() (FEEDBACK.md);
+# post_publish_due's write takes the post out of the set.
+# Spec: agents/chunks/01-posts/notes/scheduled-publish.md.
+source: admin_post_due
+action: post_publish_due
+run_as: { user_id: "0", user_login: scheduler, display_name: Scheduler, role: administrator, caps: ",*," }
+poll: 60s

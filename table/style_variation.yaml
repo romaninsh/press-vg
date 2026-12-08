@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Twenty Twenty-Five's style variations (Default + 8), with the exact post_content WordPress
+# stores in the user's wp_global_styles post for each. Generated once from the reference
+# (tests/tt5-style-variations.php -> tests/tt5-style-variations.sql, loaded by ingress.sh);
+# read only. Spec: agents/chunks/11-appearance/notes/style-variations.md.
+datasource: local
+title: Style variation
+id_column: slug
+deny:
+  actions: [insert, update, delete, delete_all, import]
+columns:
+  - { name: slug, label: Slug, type: string, flags: [id] }
+  - { name: title, label: Style, type: string, flags: [title, searchable] }
+  - { name: sort, label: Order, type: int }
+  - { name: colors, label: "Colours (base, contrast, accent 1-6)", type: string }
+  - { name: heading_font, label: Heading font, type: string }
+  - { name: body_font, label: Body font, type: string }
+  - { name: content, label: Stored styles (JSON), type: string }

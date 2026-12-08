@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=./menu-schema-1.json
+title: Press
+items:
+  - section: Content
+    children:
+      - page: posts
+        label: Posts (all types)
+        icon: FileText
+      - page: media
+        label: Media
+        icon: Image
+      - page: upload_files
+        label: Upload files
+        icon: HardDrive
+      - page: comments
+        label: Comments
+        icon: MessageSquare
+      - page: terms
+        label: Terms
+        icon: Tag
+      - page: term_taxonomies
+        label: Term taxonomies
+        icon: Folder
+      - page: term_relationships
+        label: Term relationships
+        icon: Link
+      - page: links
+        label: Links
+        icon: Bookmark
+  - section: People
+    children:
+      - page: users
+        label: Users
+        icon: Users
+  - section: Meta
+    children:
+      - page: postmeta
+        label: Post meta
+        icon: Database
+      - page: commentmeta
+        label: Comment meta
+        icon: Database
+      - page: termmeta
+        label: Term meta
+        icon: Database
+      - page: usermeta
+        label: User meta
+        icon: Database
+  - section: Settings
+    children:
+      - page: options
+        label: Options
+        icon: Settings
+      - page: appearance
+        label: Appearance
+        icon: Palette

@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+type: sqlite
+description: The copy's own data beside WordPress (sign-in sessions, uploaded files). Built by ingress.sh.
+url: sqlite:data/local.sqlite

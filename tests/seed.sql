@@ -1,0 +1,1 @@
+-- No seed rows: sessions are created by signing in.

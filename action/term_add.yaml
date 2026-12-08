@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Add a category or tag (wp_insert_term), from the Categories / Tags screens and the editor's
+# "+ Add New Category" (if_exists: use ticks an existing one instead of refusing).
+# parent_id is a term_taxonomy id; WordPress stores the parent's term_id. Spec: notes/terms.md.
+kind: script
+label: Add term
+atomic: true
+params:
+  taxonomy: { type: string, label: "Taxonomy (category, post_tag)" }
+  name: { type: string, label: Name }
+  slug: { type: string, label: Slug, required: false }
+  parent_id: { type: int, label: Parent, required: false }
+  description: { type: string, label: Description, required: false }
+  if_exists: { type: string, label: "If it exists (use)", required: false }
+returns:
+  id: { type: int }
+  term_id: { type: int }
+  existed: { type: bool }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "manage_categories") { fail("Sorry, you are not allowed to manage terms in this taxonomy."); }
+  let taxonomy = args.taxonomy ?? "";
+  if taxonomy != "category" && taxonomy != "post_tag" { fail("Invalid taxonomy."); }
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock") };
+  let parent = 0;
+  if taxonomy == "category" && args.parent_id != () && args.parent_id != 0 && args.parent_id != "" {
+    let pt = db.tax.get(parse_int(`${args.parent_id}`));
+    if pt == () || pt.taxonomy != taxonomy { fail("Parent term does not exist."); }
+    parent = pt.term_id;
+  }
+  if args.if_exists == "use" {
+    let nm = wp::strip_tags(wp::text(args.name));
+    nm.trim();
+    if nm != "" {
+      let found = wp::find_term_by_name(db, taxonomy, nm, if taxonomy == "category" { parent } else { () }, ());
+      if found != () { return #{ id: found.term_taxonomy_id, term_id: found.term_id, existed: true }; }
+    }
+  }
+  let r = wp::term_insert(db, taxonomy, args.name, args.slug, parent, args.description);
+  #{ id: parse_int(`${r.id}`), term_id: parse_int(`${r.term_id}`), existed: false }

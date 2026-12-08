@@ -1,0 +1,77 @@
+{
+  "admin_identity": [
+    {"ID": 1, "user_login": "demo", "user_email": "demo@example.com", "display_name": "demo", "user_status": 0},
+    {"ID": 2, "user_login": "maria", "user_email": "maria@example.com", "display_name": "Maria Lopez", "user_status": 0}
+  ],
+  "option": [
+    {"option_id": 1, "option_name": "home", "option_value": "http://localhost:8080", "autoload": "on"},
+    {"option_id": 2, "option_name": "siteurl", "option_value": "http://localhost:8080", "autoload": "on"},
+    {"option_id": 3, "option_name": "gmt_offset", "option_value": "0", "autoload": "on"},
+    {"option_id": 4, "option_name": "timezone_string", "option_value": "", "autoload": "on"},
+    {"option_id": 5, "option_name": "date_format", "option_value": "F j, Y", "autoload": "on"},
+    {"option_id": 6, "option_name": "time_format", "option_value": "g:i a", "autoload": "on"},
+    {"option_id": 7, "option_name": "default_category", "option_value": "1", "autoload": "on"},
+    {"option_id": 8, "option_name": "default_comment_status", "option_value": "open", "autoload": "on"},
+    {"option_id": 9, "option_name": "default_ping_status", "option_value": "open", "autoload": "on"},
+    {"option_id": 10, "option_name": "sticky_posts", "option_value": "a:0:{}", "autoload": "on"}
+  ],
+  "user": [
+    {"ID": 1, "user_login": "demo", "user_nicename": "demo", "display_name": "demo", "user_email": "demo@example.com", "user_status": 0},
+    {"ID": 2, "user_login": "maria", "user_nicename": "maria", "display_name": "Maria Lopez", "user_email": "maria@example.com", "user_status": 0}
+  ],
+  "post": [
+    {"ID": 100, "post_type": "post", "post_status": "publish", "post_author": 1, "post_title": "Revisions under test", "post_name": "revisions-under-test", "post_content": "Body one", "post_excerpt": "", "post_parent": 0, "comment_status": "open", "ping_status": "open", "guid": "http://localhost:8080/?p=100", "post_date": "2026-12-01 09:00:00", "post_date_gmt": "2026-12-01 09:00:00", "post_modified": "2026-12-08 10:00:00", "post_modified_gmt": "2026-12-08 10:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 102, "post_type": "revision", "post_status": "inherit", "post_author": 2, "post_title": "Revisions under test", "post_name": "100-revision-v1", "post_content": "Old body", "post_excerpt": "Old excerpt", "post_parent": 100, "comment_status": "closed", "ping_status": "closed", "guid": "http://localhost:8080/?p=102", "post_date": "2026-12-08 09:00:00", "post_date_gmt": "2026-12-08 09:00:00", "post_modified": "2026-12-08 09:00:00", "post_modified_gmt": "2026-12-08 09:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 101, "post_type": "revision", "post_status": "inherit", "post_author": 1, "post_title": "Revisions under test", "post_name": "100-revision-v1", "post_content": "Body one", "post_excerpt": "", "post_parent": 100, "comment_status": "closed", "ping_status": "closed", "guid": "http://localhost:8080/?p=101", "post_date": "2026-12-08 10:00:00", "post_date_gmt": "2026-12-08 10:00:00", "post_modified": "2026-12-08 10:00:00", "post_modified_gmt": "2026-12-08 10:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 110, "post_type": "post", "post_status": "draft", "post_author": 1, "post_title": "My draft", "post_name": "", "post_content": "Draft body", "post_excerpt": "", "post_parent": 0, "comment_status": "open", "ping_status": "open", "guid": "http://localhost:8080/?p=110", "post_date": "2026-12-08 08:00:00", "post_date_gmt": "0000-00-00 00:00:00", "post_modified": "2026-12-08 08:00:00", "post_modified_gmt": "2026-12-08 08:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 120, "post_type": "post", "post_status": "publish", "post_author": 2, "post_title": "Maria's story", "post_name": "marias-story", "post_content": "Maria wrote this", "post_excerpt": "", "post_parent": 0, "comment_status": "open", "ping_status": "open", "guid": "http://localhost:8080/?p=120", "post_date": "2026-12-05 09:00:00", "post_date_gmt": "2026-12-05 09:00:00", "post_modified": "2026-12-05 09:00:00", "post_modified_gmt": "2026-12-05 09:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 140, "post_type": "post", "post_status": "publish", "post_author": 1, "post_title": "Many revisions", "post_name": "many-revisions", "post_content": "v3", "post_excerpt": "", "post_parent": 0, "comment_status": "open", "ping_status": "open", "guid": "http://localhost:8080/?p=140", "post_date": "2026-12-01 09:00:00", "post_date_gmt": "2026-12-01 09:00:00", "post_modified": "2026-12-08 11:00:00", "post_modified_gmt": "2026-12-08 11:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 141, "post_type": "revision", "post_status": "inherit", "post_author": 2, "post_title": "Many revisions", "post_name": "140-autosave-v1", "post_content": "autosaved", "post_excerpt": "", "post_parent": 140, "comment_status": "closed", "ping_status": "closed", "guid": "http://localhost:8080/?p=141", "post_date": "2026-12-08 08:00:00", "post_date_gmt": "2026-12-08 08:00:00", "post_modified": "2026-12-08 08:00:00", "post_modified_gmt": "2026-12-08 08:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 142, "post_type": "revision", "post_status": "inherit", "post_author": 1, "post_title": "Many revisions", "post_name": "140-revision-v1", "post_content": "v1", "post_excerpt": "", "post_parent": 140, "comment_status": "closed", "ping_status": "closed", "guid": "http://localhost:8080/?p=142", "post_date": "2026-12-08 09:00:00", "post_date_gmt": "2026-12-08 09:00:00", "post_modified": "2026-12-08 09:00:00", "post_modified_gmt": "2026-12-08 09:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 143, "post_type": "revision", "post_status": "inherit", "post_author": 1, "post_title": "Many revisions", "post_name": "140-revision-v1", "post_content": "v2", "post_excerpt": "", "post_parent": 140, "comment_status": "closed", "ping_status": "closed", "guid": "http://localhost:8080/?p=143", "post_date": "2026-12-08 10:00:00", "post_date_gmt": "2026-12-08 10:00:00", "post_modified": "2026-12-08 10:00:00", "post_modified_gmt": "2026-12-08 10:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 144, "post_type": "revision", "post_status": "inherit", "post_author": 1, "post_title": "Many revisions", "post_name": "140-revision-v1", "post_content": "v3", "post_excerpt": "", "post_parent": 140, "comment_status": "closed", "ping_status": "closed", "guid": "http://localhost:8080/?p=144", "post_date": "2026-12-08 11:00:00", "post_date_gmt": "2026-12-08 11:00:00", "post_modified": "2026-12-08 11:00:00", "post_modified_gmt": "2026-12-08 11:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 200, "post_type": "post", "post_status": "auto-draft", "post_author": 1, "post_title": "Auto Draft", "post_name": "", "post_content": "", "post_excerpt": "", "post_parent": 0, "comment_status": "open", "ping_status": "open", "guid": "http://localhost:8080/?p=200", "post_date": "2026-11-30 09:00:00", "post_date_gmt": "0000-00-00 00:00:00", "post_modified": "2026-11-30 09:00:00", "post_modified_gmt": "0000-00-00 00:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 201, "post_type": "page", "post_status": "auto-draft", "post_author": 1, "post_title": "Auto Draft", "post_name": "", "post_content": "", "post_excerpt": "", "post_parent": 0, "comment_status": "closed", "ping_status": "closed", "guid": "http://localhost:8080/?page_id=201", "post_date": "2026-12-03 09:00:00", "post_date_gmt": "0000-00-00 00:00:00", "post_modified": "2026-12-03 09:00:00", "post_modified_gmt": "0000-00-00 00:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 300, "post_type": "post", "post_status": "trash", "post_author": 1, "post_title": "Old trashed post", "post_name": "old-trashed-post__trashed", "post_content": "Gone soon", "post_excerpt": "", "post_parent": 0, "comment_status": "open", "ping_status": "open", "guid": "http://localhost:8080/?p=300", "post_date": "2026-10-01 09:00:00", "post_date_gmt": "2026-10-01 09:00:00", "post_modified": "2026-11-05 09:00:00", "post_modified_gmt": "2026-11-05 09:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 1},
+    {"ID": 301, "post_type": "revision", "post_status": "inherit", "post_author": 1, "post_title": "Old trashed post", "post_name": "300-revision-v1", "post_content": "Gone soon", "post_excerpt": "", "post_parent": 300, "comment_status": "closed", "ping_status": "closed", "guid": "http://localhost:8080/?p=301", "post_date": "2026-10-01 09:00:00", "post_date_gmt": "2026-10-01 09:00:00", "post_modified": "2026-10-01 09:00:00", "post_modified_gmt": "2026-10-01 09:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 302, "post_type": "attachment", "post_status": "inherit", "post_author": 1, "post_title": "photo", "post_name": "photo", "post_content": "", "post_excerpt": "", "post_parent": 300, "comment_status": "open", "ping_status": "closed", "guid": "http://localhost:8080/wp-content/uploads/2026/10/photo.jpg", "post_date": "2026-10-01 09:00:00", "post_date_gmt": "2026-10-01 09:00:00", "post_modified": "2026-10-01 09:00:00", "post_modified_gmt": "2026-10-01 09:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "image/jpeg", "menu_order": 0, "comment_count": 0},
+    {"ID": 310, "post_type": "post", "post_status": "publish", "post_author": 1, "post_title": "Restored long ago", "post_name": "restored-long-ago", "post_content": "Back again", "post_excerpt": "", "post_parent": 0, "comment_status": "open", "ping_status": "open", "guid": "http://localhost:8080/?p=310", "post_date": "2026-10-01 09:00:00", "post_date_gmt": "2026-10-01 09:00:00", "post_modified": "2026-11-06 09:00:00", "post_modified_gmt": "2026-11-06 09:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 500, "post_type": "page", "post_status": "trash", "post_author": 1, "post_title": "Old parent page", "post_name": "old-parent-page__trashed", "post_content": "", "post_excerpt": "", "post_parent": 0, "comment_status": "closed", "ping_status": "closed", "guid": "http://localhost:8080/?page_id=500", "post_date": "2026-10-01 09:00:00", "post_date_gmt": "2026-10-01 09:00:00", "post_modified": "2026-11-01 09:00:00", "post_modified_gmt": "2026-11-01 09:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0},
+    {"ID": 501, "post_type": "page", "post_status": "publish", "post_author": 1, "post_title": "Child page", "post_name": "child-page", "post_content": "", "post_excerpt": "", "post_parent": 500, "comment_status": "closed", "ping_status": "closed", "guid": "http://localhost:8080/?page_id=501", "post_date": "2026-10-01 09:00:00", "post_date_gmt": "2026-10-01 09:00:00", "post_modified": "2026-10-01 09:00:00", "post_modified_gmt": "2026-10-01 09:00:00", "post_password": "", "to_ping": "", "pinged": "", "post_content_filtered": "", "post_mime_type": "", "menu_order": 0, "comment_count": 0}
+  ],
+  "postmeta": [
+    {"meta_id": 1, "post_id": 300, "meta_key": "_wp_trash_meta_status", "meta_value": "publish"},
+    {"meta_id": 2, "post_id": 300, "meta_key": "_wp_trash_meta_time", "meta_value": "1794052800"},
+    {"meta_id": 3, "post_id": 300, "meta_key": "_edit_last", "meta_value": "1"},
+    {"meta_id": 4, "post_id": 310, "meta_key": "_wp_trash_meta_status", "meta_value": "publish"},
+    {"meta_id": 5, "post_id": 310, "meta_key": "_wp_trash_meta_time", "meta_value": "1793275200"},
+    {"meta_id": 6, "post_id": 500, "meta_key": "_wp_trash_meta_status", "meta_value": "publish"},
+    {"meta_id": 7, "post_id": 500, "meta_key": "_wp_trash_meta_time", "meta_value": "1795000000"},
+    {"meta_id": 8, "post_id": 120, "meta_key": "_edit_lock", "meta_value": "1796731150:2"}
+  ],
+  "comment": [
+    {"comment_ID": 400, "comment_post_ID": 300, "comment_author": "Visitor", "comment_author_email": "v@example.com", "comment_author_url": "", "comment_author_IP": "127.0.0.1", "comment_date": "2026-10-02 09:00:00", "comment_date_gmt": "2026-10-02 09:00:00", "comment_content": "Nice", "comment_karma": 0, "comment_approved": "1", "comment_agent": "", "comment_type": "comment", "comment_parent": 0, "user_id": 0},
+    {"comment_ID": 410, "comment_post_ID": 120, "comment_author": "Spammer", "comment_author_email": "s@example.com", "comment_author_url": "", "comment_author_IP": "127.0.0.1", "comment_date": "2026-10-20 09:00:00", "comment_date_gmt": "2026-10-20 09:00:00", "comment_content": "Buy now", "comment_karma": 0, "comment_approved": "trash", "comment_agent": "", "comment_type": "comment", "comment_parent": 0, "user_id": 0},
+    {"comment_ID": 411, "comment_post_ID": 120, "comment_author": "Reader", "comment_author_email": "r@example.com", "comment_author_url": "", "comment_author_IP": "127.0.0.1", "comment_date": "2026-10-21 09:00:00", "comment_date_gmt": "2026-10-21 09:00:00", "comment_content": "Reply to the spam", "comment_karma": 0, "comment_approved": "1", "comment_agent": "", "comment_type": "comment", "comment_parent": 410, "user_id": 0}
+  ],
+  "commentmeta": [
+    {"meta_id": 1, "comment_id": 400, "meta_key": "akismet_result", "meta_value": "false"},
+    {"meta_id": 2, "comment_id": 410, "meta_key": "_wp_trash_meta_status", "meta_value": "0"},
+    {"meta_id": 3, "comment_id": 410, "meta_key": "_wp_trash_meta_time", "meta_value": "1793275200"}
+  ],
+  "term_taxonomy": [
+    {"term_taxonomy_id": 1, "term_id": 1, "taxonomy": "category", "description": "", "parent": 0, "count": 1}
+  ],
+  "term_relationship": [
+    {"id": "300:1", "object_id": 300, "term_taxonomy_id": 1, "term_order": 0},
+    {"id": "120:1", "object_id": 120, "term_taxonomy_id": 1, "term_order": 0}
+  ],
+  "cleanup_auto_draft": [
+    {"ID": 200, "post_type": "post", "post_date": "2026-11-30 09:00:00"}
+  ],
+  "cleanup_trash": [
+    {"id": "post:300", "kind": "post", "object_id": 300, "in_trash": 1},
+    {"id": "post:310", "kind": "post", "object_id": 310, "in_trash": 0},
+    {"id": "comment:410", "kind": "comment", "object_id": 410, "in_trash": 1}
+  ]
+}

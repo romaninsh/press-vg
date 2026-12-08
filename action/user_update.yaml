@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Edit User and Profile (edit_user + wp_update_user): names, nickname, display name, email,
+# website, biography, the toolbar flag and, for someone else with promote_users, the role.
+# Only the fields the screens show are written; every other preference meta keeps its value.
+# A role change ends the person's sessions so the new capabilities apply at once.
+# Spec: agents/chunks/05-users/notes/edit-user-and-profile.md.
+kind: script
+label: Update User
+params:
+  id: { type: int, label: User }
+  first_name: { type: string, label: First Name, required: false }
+  last_name: { type: string, label: Last Name, required: false }
+  nickname: { type: string, label: Nickname }
+  display_name: { type: string, label: Display name publicly as, required: false }
+  email: { type: string, label: Email }
+  url: { type: string, label: Website, required: false }
+  description: { type: string, label: Biographical Info, required: false }
+  show_admin_bar_front: { type: bool, label: Show Toolbar when viewing site, required: false }
+  role: { type: string, label: "Role (empty = no role; leave out to keep)", required: false }
+returns:
+  id: { type: int }
+  role_changed: { type: bool }
+body: |
+  import "wp" as wp;
+  import "wp_user" as wu;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let id = parse_int(`${args.id}`);
+  if id != who.me && !wp::can(who.caps, "edit_users") { fail("Sorry, you are not allowed to edit this user."); }
+  let users = table("user");
+  let meta = table("usermeta");
+  let options = table("option");
+  let u = users.get(id);
+  if u == () { fail("Invalid user ID."); }
+
+  // the role: only for someone else, only with promote_users; otherwise ignored (WordPress)
+  let new_role = ();
+  if args.role != () && id != who.me && wp::can(who.caps, "promote_users") {
+    new_role = wu::t(args.role);
+    if new_role != "" { wu::check_role(options, new_role); }
+  }
+
+  let nickname = wu::text_field(args.nickname);
+  if nickname == "" { fail("Error: Please enter a nickname."); }
+  let email = wu::check_email(users, args.email, id);
+  let url = if args.url == () { wp::text(u.user_url) } else { wu::check_url(args.url) };
+  let display = if args.display_name == () { wp::text(u.display_name) } else { wu::text_field(args.display_name) };
+  if display == "" { display = wp::text(u.user_login); }
+
+  // atomic: the user row, its meta and the role land together; a half-saved form would show
+  // a new email with the old names, or a role without its level. Sessions end after the
+  // commit (session.end_all can't run inside a transaction).
+  let changed = atomic {
+  let patch = #{};
+  if email != wp::text(u.user_email) { patch.user_email = email; patch.user_activation_key = ""; }
+  if url != wp::text(u.user_url) { patch.user_url = url; }
+  if display != wp::text(u.display_name) { patch.display_name = display; }
+  if patch.len() > 0 { users.patch(id, patch); }
+
+  let db = #{ usermeta: meta };
+  // a field left out keeps its value
+  if args.first_name != () { wp::set_user_meta(db, id, "first_name", wu::text_field(args.first_name)); }
+  if args.last_name != () { wp::set_user_meta(db, id, "last_name", wu::text_field(args.last_name)); }
+  wp::set_user_meta(db, id, "nickname", nickname);
+  if args.description != () { wp::set_user_meta(db, id, "description", wu::description(args.description)); }
+  if args.show_admin_bar_front != () {
+    wp::set_user_meta(db, id, "show_admin_bar_front", if args.show_admin_bar_front { "true" } else { "false" });
+  }
+
+  let c = false;
+  if new_role != () { c = wp::set_role(meta, options, id, new_role); }
+  c
+  };
+  // refused only while the desktop simulates someone (and in scenario tests): nothing to end
+  if changed {
+    try { session.end_all(id); } catch (e) { if !`${e}`.contains("assumes a session") { throw e; } }
+  }
+  #{ id: id, role_changed: changed }

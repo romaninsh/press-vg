@@ -1,0 +1,25 @@
+# Posts list per role (chunk 05, roles-and-capabilities.md). Counts are for the seed data
+# (spec: demo 32, maria 32, tom 31, leo 31, sam 0); test posts the analysts left in the
+# reference database raise them: re-capture after the database is cleaned.
+app: admin
+table: admin_post
+cases:
+  - name: administrators list every post
+    as: admin.demo
+    list: { count: 30 }
+  - name: editors list every post, private ones included
+    as: editor.maria
+    list: { count: 30 }
+  - name: authors don't list other people's private posts
+    as: author.tom
+    list: { count: 29 }
+  - name: contributors don't list other people's private posts
+    as: contributor.leo
+    list: { count: 29 }
+  - name: subscribers list no posts
+    as: subscriber.sam
+    list: { count: 0 }
+  - name: an author can't read another person's private post
+    as: author.tom
+    record: { post_status: private }
+    read: { visible: false }

@@ -1,0 +1,339 @@
+# Chunk 07 Public site: the two actions visitors can run.
+# site_comment_submit follows wp_handle_comment_submission / wp_new_comment / wp_allow_comment
+# (agents/chunks/07-site/notes/comments.md); site_post_unlock replaces the post password cookie
+# (notes/password-protected.md). The site API is `auth: none`, so no session fields are set.
+fixtures: site
+vars:
+  open_post: { record: post, id: 500 }
+  protected_post: { record: post, id: 504 }
+  old_post: { record: post, id: 505 }
+  jane_comment: { record: comment, id: 600 }
+  pending_comment: { record: comment, id: 601 }
+  spam_comment: { record: comment, id: 602 }
+  disallowed_keys: { record: option, id: 5 }
+  moderation_keys: { record: option, id: 4 }
+  comment_moderation: { record: option, id: 2 }
+  comment_registration: { record: option, id: 8 }
+  close_old: { record: option, id: 9 }
+
+scenarios:
+  comment-new-visitor-held:
+    session: { app: site }
+    clock: 2026-12-08T03:00:00Z
+    steps:
+      - step: A first-time visitor comments on an open post and is held for moderation
+        do:
+          action: site_comment_submit
+          args:
+            post_id: 500
+            parent: 0
+            author: "  Test 07 Visitor "
+            email: " test07@example.com "
+            url: "example.com"
+            comment: 'Test 07 first comment <b>bold</b> <script>alert(1)</script> <a href="http://a.example">a</a>'
+            user_agent: "Test07Agent"
+        assert:
+          - result.status == "held"
+          - table("comment").get(result.id).comment_approved == "0"
+          - table("comment").get(result.id).comment_post_ID == 500
+          - table("comment").get(result.id).comment_parent == 0
+          - table("comment").get(result.id).comment_author == "Test 07 Visitor"
+          - table("comment").get(result.id).comment_author_email == "test07@example.com"
+          - table("comment").get(result.id).comment_author_url == "http://example.com"
+          - table("comment").get(result.id).comment_author_IP == ""
+          - table("comment").get(result.id).comment_agent == "Test07Agent"
+          - table("comment").get(result.id).comment_type == "comment"
+          - table("comment").get(result.id).user_id == 0
+          - table("comment").get(result.id).comment_karma == 0
+          - table("comment").get(result.id).comment_content.contains("<b>bold</b>")
+          - table("comment").get(result.id).comment_content.contains("rel=\"nofollow ugc\"")
+          - '!table("comment").get(result.id).comment_content.contains("<script")'
+          - open_post.comment_count == 1
+        what_if:
+          - comment-known-author-approved
+          - comment-reply-to-approved
+          - comment-reply-to-unapproved
+          - comment-reply-to-spam-becomes-top-level
+          - comment-required-fields
+          - comment-bad-email
+          - comment-empty
+          - comment-name-too-long
+          - comment-closed
+          - comment-closed-by-age
+          - comment-private-post
+          - comment-draft-post
+          - comment-trashed-post
+          - comment-scheduled-post
+          - comment-missing-post
+          - comment-on-protected-post
+          - comment-registration-required
+          - comment-moderation-on
+          - comment-too-many-links
+          - comment-moderation-key
+          - comment-disallowed-key
+      - step: The same visitor tries again ten seconds later
+        clock: +10s
+        do:
+          action: site_comment_submit
+          args: { post_id: 500, parent: 0, author: "Test 07 Visitor", email: "test07@example.com", url: "", comment: "Test 07 second try", user_agent: "Test07Agent" }
+        fails: "You are posting comments too quickly. Slow down."
+        what_if: [comment-after-flood-window, comment-duplicate]
+
+  comment-after-flood-window:
+    steps:
+      - step: Twenty seconds later a new comment goes through (held again)
+        clock: +20s
+        assert:
+          - result.status == "held"
+
+  comment-duplicate:
+    steps:
+      - step: Twenty seconds later the very same comment is a duplicate
+        clock: +20s
+        do:
+          action: site_comment_submit
+          args:
+            post_id: 500
+            parent: 0
+            author: "Test 07 Visitor"
+            email: "test07@example.com"
+            url: "example.com"
+            comment: 'Test 07 first comment <b>bold</b> <script>alert(1)</script> <a href="http://a.example">a</a>'
+            user_agent: "Test07Agent"
+        fails: "Duplicate comment detected; it looks as though you’ve already said that!"
+
+  comment-known-author-approved:
+    steps:
+      - step: Jane, who has an approved comment, is approved at once and the post's count goes up
+        do:
+          action: site_comment_submit
+          args: { post_id: 500, parent: 0, author: "Jane Doe", email: "jane@example.org", url: "", comment: "Test 07 Jane again", user_agent: "" }
+        assert:
+          - result.status == "approved"
+          - table("comment").get(result.id).comment_approved == "1"
+          - open_post.comment_count == 2
+
+  comment-reply-to-approved:
+    steps:
+      - step: Jane replies to her own approved comment
+        do:
+          action: site_comment_submit
+          args: { post_id: 500, parent: 600, author: "Jane Doe", email: "jane@example.org", url: "", comment: "Test 07 a reply", user_agent: "" }
+        assert:
+          - table("comment").get(result.id).comment_parent == 600
+          - result.status == "approved"
+
+  comment-reply-to-unapproved:
+    steps:
+      - step: Replying to a comment still in moderation is refused
+        do:
+          action: site_comment_submit
+          args: { post_id: 500, parent: 601, author: "Test 07 Visitor", email: "test07@example.com", url: "", comment: "Test 07 reply", user_agent: "" }
+        fails: "Sorry, replies to unapproved comments are not allowed."
+
+  comment-reply-to-spam-becomes-top-level:
+    steps:
+      - step: A reply to a spam comment is saved as a top-level comment
+        do:
+          action: site_comment_submit
+          args: { post_id: 500, parent: 602, author: "Test 07 Visitor", email: "test07@example.com", url: "", comment: "Test 07 reply to spam", user_agent: "" }
+        assert:
+          - table("comment").get(result.id).comment_parent == 0
+
+  comment-required-fields:
+    steps:
+      - step: Name and email are required
+        do:
+          action: site_comment_submit
+          args: { post_id: 500, parent: 0, author: "", email: "", url: "", comment: "Test 07 anon", user_agent: "" }
+        fails: "Please fill the required fields."
+
+  comment-bad-email:
+    steps:
+      - step: The email must look like one
+        do:
+          action: site_comment_submit
+          args: { post_id: 500, parent: 0, author: "Test 07 X", email: "bad", url: "", comment: "Test 07 bad email", user_agent: "" }
+        fails: "Please enter a valid email address."
+
+  comment-empty:
+    steps:
+      - step: An empty comment is refused
+        do:
+          action: site_comment_submit
+          args: { post_id: 500, parent: 0, author: "Test 07 X", email: "x@example.com", url: "", comment: "   ", user_agent: "" }
+        fails: "Please type your comment text."
+
+  comment-name-too-long:
+    steps:
+      - step: A name over 245 bytes (here 250) is refused
+        do:
+          action: site_comment_submit
+          args:
+            post_id: 500
+            parent: 0
+            author: "Test07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07NameTest07Name"
+            email: "x@example.com"
+            url: ""
+            comment: "Test 07 long name"
+            user_agent: ""
+        fails: "Your name is too long."
+
+  comment-closed:
+    steps:
+      - step: The page has comments closed
+        do:
+          action: site_comment_submit
+          args: { post_id: 501, parent: 0, author: "Test 07 X", email: "x@example.com", url: "", comment: "Test 07 page closed", user_agent: "" }
+        fails: "Sorry, comments are closed for this item."
+
+  comment-closed-by-age:
+    steps:
+      - step: With "close comments on posts older than 14 days" on, the January post is closed
+        before: |
+          set(close_old, #{ option_value: "1" });
+        do:
+          action: site_comment_submit
+          args: { post_id: 505, parent: 0, author: "Test 07 X", email: "x@example.com", url: "", comment: "Test 07 old", user_agent: "" }
+        fails: "Sorry, comments are closed for this item."
+
+  comment-private-post:
+    steps:
+      - step: A private post takes no comments from visitors
+        do:
+          action: site_comment_submit
+          args: { post_id: 502, parent: 0, author: "Test 07 X", email: "x@example.com", url: "", comment: "Test 07 private", user_agent: "" }
+        fails: "Sorry, comments are not allowed for this item."
+
+  comment-draft-post:
+    steps:
+      - step: A draft takes no comments
+        do:
+          action: site_comment_submit
+          args: { post_id: 503, parent: 0, author: "Test 07 X", email: "x@example.com", url: "", comment: "Test 07 draft", user_agent: "" }
+        fails: "Sorry, comments are not allowed for this item."
+
+  comment-trashed-post:
+    steps:
+      - step: A trashed post takes no comments
+        do:
+          action: site_comment_submit
+          args: { post_id: 506, parent: 0, author: "Test 07 X", email: "x@example.com", url: "", comment: "Test 07 trash", user_agent: "" }
+        fails: "Sorry, comments are not allowed for this item."
+
+  comment-scheduled-post:
+    steps:
+      - step: A scheduled post takes no comments yet
+        do:
+          action: site_comment_submit
+          args: { post_id: 507, parent: 0, author: "Test 07 X", email: "x@example.com", url: "", comment: "Test 07 future", user_agent: "" }
+        fails: "Sorry, comments are not allowed for this item."
+
+  comment-missing-post:
+    steps:
+      - step: A post that doesn't exist takes no comments
+        do:
+          action: site_comment_submit
+          args: { post_id: 99999, parent: 0, author: "Test 07 X", email: "x@example.com", url: "", comment: "Test 07 nowhere", user_agent: "" }
+        fails: "Sorry, comments are not allowed for this item."
+
+  comment-on-protected-post:
+    steps:
+      - step: A protected post needs its password with the comment
+        do:
+          action: site_comment_submit
+          args: { post_id: 504, parent: 0, author: "Test 07 X", email: "x@example.com", url: "", comment: "Test 07 locked", user_agent: "", post_password: "wrong" }
+        fails: "This post is password protected."
+      - step: With the right password the comment is taken (and held, a new author)
+        do:
+          action: site_comment_submit
+          args: { post_id: 504, parent: 0, author: "Test 07 X", email: "x@example.com", url: "", comment: "Test 07 unlocked", user_agent: "", post_password: "letmein" }
+        assert:
+          - result.status == "held"
+
+  comment-registration-required:
+    steps:
+      - step: With "users must be registered and logged in to comment" on, visitors can't comment
+        before: |
+          set(comment_registration, #{ option_value: "1" });
+        fails: "Sorry, you must be logged in to comment."
+
+  comment-moderation-on:
+    steps:
+      - step: With "comment must be manually approved" on, even Jane is held
+        before: |
+          set(comment_moderation, #{ option_value: "1" });
+        do:
+          action: site_comment_submit
+          args: { post_id: 500, parent: 0, author: "Jane Doe", email: "jane@example.org", url: "", comment: "Test 07 Jane held", user_agent: "" }
+        assert:
+          - result.status == "held"
+          - table("comment").get(result.id).comment_approved == "0"
+          - open_post.comment_count == 1
+
+  comment-too-many-links:
+    steps:
+      - step: Two links (one of them bare) hold even Jane's comment
+        do:
+          action: site_comment_submit
+          args: { post_id: 500, parent: 0, author: "Jane Doe", email: "jane@example.org", url: "", comment: 'Test 07 see <a href="http://one.example">one</a> and http://two.example', user_agent: "" }
+        assert:
+          - table("comment").get(result.id).comment_approved == "0"
+
+  comment-moderation-key:
+    steps:
+      - step: A word from the moderation list holds the comment, whatever its case
+        before: |
+          set(moderation_keys, #{ option_value: "casino\nlottery" });
+        do:
+          action: site_comment_submit
+          args: { post_id: 500, parent: 0, author: "Jane Doe", email: "jane@example.org", url: "", comment: "Test 07 about the Casino", user_agent: "" }
+        assert:
+          - table("comment").get(result.id).comment_approved == "0"
+
+  comment-disallowed-key:
+    steps:
+      - step: A word from the disallowed list sends the comment to the trash, and the visitor is told it is held
+        before: |
+          set(disallowed_keys, #{ option_value: "spammy" });
+        do:
+          action: site_comment_submit
+          args: { post_id: 500, parent: 0, author: "Jane Doe", email: "jane@example.org", url: "", comment: "Test 07 very <b>SPAMMY</b> text", user_agent: "" }
+        assert:
+          - result.status == "held"
+          - table("comment").get(result.id).comment_approved == "trash"
+          - open_post.comment_count == 1
+
+  unlock-protected-post:
+    session: { app: site }
+    clock: 2026-12-08T03:00:00Z
+    steps:
+      - step: The right password returns the content and the approved comments
+        do: { action: site_post_unlock, args: { post_id: 504, password: "letmein" } }
+        assert:
+          - result.content == "<p>The secret notes</p>"
+          - result.excerpt == "Secret summary"
+          - result.comments.len() == 1
+          - result.comments[0].comment_content == "Thanks for sharing the secret"
+          - '!("comment_author_email" in result.comments[0])'
+        what_if: [unlock-wrong-password, unlock-not-protected, unlock-private]
+
+  unlock-wrong-password:
+    steps:
+      - step: A wrong password is refused
+        do: { action: site_post_unlock, args: { post_id: 504, password: "LetMeIn" } }
+        fails: "That password is incorrect."
+
+  unlock-not-protected:
+    steps:
+      - step: An open post has nothing to unlock
+        do: { action: site_post_unlock, args: { post_id: 500, password: "x" } }
+        fails: "There is nothing to unlock."
+
+  unlock-private:
+    steps:
+      - step: A private post with a password is not unlocked for visitors
+        before: |
+          set("post", 502, #{ post_password: "letmein" });
+        do: { action: site_post_unlock, args: { post_id: 502, password: "letmein" } }
+        fails: "There is nothing to unlock."

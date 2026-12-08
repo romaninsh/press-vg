@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The signed-in person's Dashboard preferences as WordPress stores them: hidden and collapsed
+# boxes (comma lists), the stored box order per column ("" when none: the page uses the default
+# places) and the Welcome panel (1 shown). The desktop reads user 1.
+# Spec: agents/chunks/10-dashboard/notes/screen-options.md, welcome-panel.md.
+kind: script
+label: Dashboard preferences
+returns:
+  hidden: { type: string }
+  closed: { type: string }
+  normal: { type: string }
+  side: { type: string }
+  column3: { type: string }
+  column4: { type: string }
+  welcome: { type: int }
+body: |
+  import "wp" as wp;
+  import "dashboard" as dash;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let db = #{ usermeta: table("usermeta"), option: table("option"), user: table("user") };
+  dash::prefs(db, who.me)

@@ -1,0 +1,88 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# General Settings: Save Changes (options.php, allow-list `general`, with sanitize_option's rules).
+# Every field is checked first; one bad field refuses the whole save and nothing is written.
+# The admin address applies at once (no confirmation e-mail: questions.md Q-A1). A new site or
+# WordPress address clears rewrite_rules for WordPress to rebuild.
+# Site Icon and Site Language are not on the screen (postponed); their values are kept.
+# Spec: agents/chunks/06-settings/notes/settings-general.md, settings-common.md.
+kind: script
+label: Save General Settings
+atomic: true
+params:
+  blogname: { type: string, label: Site Title, required: false }
+  blogdescription: { type: string, label: Tagline, required: false }
+  siteurl: { type: string, label: WordPress Address (URL) }
+  home: { type: string, label: Site Address (URL) }
+  admin_email: { type: string, label: Administration Email Address }
+  users_can_register: { type: bool, label: Anyone can register, required: false }
+  default_role: { type: string, label: New User Default Role }
+  timezone: { type: string, label: "Timezone (a city, UTC, or UTC+n / UTC-n)" }
+  date_format: { type: string, label: Date Format }
+  time_format: { type: string, label: Time Format }
+  start_of_week: { type: int, label: "Week Starts On (0 = Sunday)" }
+returns:
+  saved: { type: bool }
+body: |
+  import "wp" as wp;
+  import "wp_user" as wu;
+  import "wp_options" as wo;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  wo::require_manage_options(who.caps);
+  let options = table("option");
+
+  let blogname = wo::esc_html(args.blogname);
+  let blogdescription = wo::esc_html(args.blogdescription);
+  let url_ok = |v| { let l = wu::t(v).to_lower(); (l.contains("http://") && l.index_of("http://") + 7 < l.len()) || (l.contains("https://") && l.index_of("https://") + 8 < l.len()) };
+  if !url_ok.call(args.siteurl) { fail("The WordPress address you entered did not appear to be a valid URL. Please enter a valid URL."); }
+  if !url_ok.call(args.home) { fail("The Site address you entered did not appear to be a valid URL. Please enter a valid URL."); }
+  let siteurl = wu::sanitize_url(args.siteurl);
+  let home = wu::sanitize_url(args.home);
+  let email = wu::sanitize_email(args.admin_email);
+  if !wu::is_email(email) { fail("The email address entered did not appear to be a valid email address. Please enter a valid email address."); }
+  let role = wu::t(args.default_role);
+  if role == "administrator" || role == "editor" || !wp::role_keys(options).contains(role) {
+    fail("Sorry, you are not allowed to give users that role.");
+  }
+  let tz = wu::t(args.timezone);
+  tz.trim();
+  let gmt_offset = "";
+  let tz_string = "";
+  if tz.starts_with("UTC+") || tz.starts_with("UTC-") {
+    let n = tz.sub_string(3);
+    if n.starts_with("+") { n = n.sub_string(1); }
+    let ok = n != "" && n != "-";
+    for c in n.to_chars() { if !((c >= '0' && c <= '9') || c == '.' || c == '-') { ok = false; } }
+    if !ok { fail("The timezone you have entered is not valid. Please select a valid timezone."); }
+    gmt_offset = n;
+  } else {
+    let zones = table("admin_timezone");
+    // a server without time zone tables lists none: the browser's list is trusted then
+    if tz == "" || (zones.count() > 0 && zones.where("name", tz).count() == 0) {
+      fail("The timezone you have entered is not valid. Please select a valid timezone.");
+    }
+    tz_string = tz;
+  }
+  let date_format = wo::text_kses(args.date_format);
+  let time_format = wo::text_kses(args.time_format);
+  let sow = wo::absint(args.start_of_week);
+  if sow > 6 { fail("Invalid value."); }
+
+  let old_siteurl = wo::get(options, "siteurl");
+  let old_home = wo::get(options, "home");
+  // WordPress's order (options.php allow-list `general`)
+  wo::set(options, "blogname", blogname);
+  wo::set(options, "blogdescription", blogdescription);
+  wo::set(options, "gmt_offset", gmt_offset);
+  wo::set(options, "date_format", date_format);
+  wo::set(options, "time_format", time_format);
+  wo::set(options, "start_of_week", `${sow}`);
+  wo::set(options, "timezone_string", tz_string);
+  wo::set(options, "new_admin_email", email);
+  wo::set(options, "siteurl", siteurl);
+  wo::set(options, "home", home);
+  wo::set(options, "users_can_register", if args.users_can_register == true { "1" } else { "0" });
+  wo::set(options, "default_role", role);
+  wo::set(options, "admin_email", email);
+  wo::delete(options, "adminhash");
+  if old_siteurl != siteurl || old_home != home { wo::clear_rewrite_rules(options); }
+  #{ saved: true }

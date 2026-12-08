@@ -1,0 +1,85 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Revisions and autosaves of a post (chunk 08): every wp_posts row of type 'revision', with its
+# parent's title, type, status and modified time. Read-only; revisions are written by
+# wp::save_revision / wp::upsert_autosave and restored by revision_restore.
+# is_current: the revision the parent equals (WordPress's wp_prepare_revisions_for_js): the
+# newest non-autosave whose post_modified_gmt equals the parent's, else the newest non-autosave.
+# Dates are text `YYYY-MM-DD HH:MM:SS`. Spec: agents/chunks/08-revisions/notes/revisions-box.md.
+datasource: wp
+title: Revision
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: post_parent, label: Post, type: int }
+  - { name: post_author, type: int }
+  - { name: author_name, label: Author, type: string }
+  - { name: post_title, label: Title, type: string, flags: [title] }
+  - { name: post_content, type: string }
+  - { name: post_excerpt, type: string }
+  - { name: post_name, type: string }
+  - { name: post_date, label: Date, type: string }
+  - { name: post_modified, type: string }
+  - { name: post_modified_gmt, type: string }
+  - { name: is_autosave, label: Autosave, type: int }
+  - { name: is_current, label: Current, type: int }
+  - { name: parent_title, type: string }
+  - { name: parent_type, type: string }
+  - { name: parent_status, type: string }
+  - { name: parent_author, type: int }
+  - { name: parent_modified_gmt, type: string }
+# Reads per role (chunk 05): the revisions of posts the person may edit (as admin_post_edit).
+invariants:
+  ID:
+    script: |
+      let c = session.caps ?? "";
+      if !c.contains(",*,") {
+        let own = [];
+        if c.contains(",edit_posts,") { own.push("post"); }
+        if c.contains(",edit_pages,") { own.push("page"); }
+        let others = [];
+        if c.contains(",edit_others_posts,") { others.push("post"); }
+        if c.contains(",edit_others_pages,") { others.push("page"); }
+        if own.len() == 0 {
+          table.where("ID", 0);
+        } else if others.len() == 0 {
+          table.where("parent_author", session.user_id).where("parent_type", "in", own);
+        } else if others.len() == 1 {
+          table.where(|t| or(t.where("parent_type", "in", others),
+                             and(t.where("parent_author", session.user_id), t.where("parent_type", "in", own))));
+        }
+      }
+mysql:
+  rhai: |
+    let f = "'%Y-%m-%d %H:%i:%s'";
+    let nonauto = "x.post_parent = p.ID AND x.post_type = 'revision' AND x.post_name NOT LIKE CONCAT(p.ID, '-autosave%')";
+    let current = `COALESCE((SELECT MAX(x.ID) FROM wp_posts x WHERE ${nonauto} AND x.post_modified_gmt = p.post_modified_gmt),
+        (SELECT x.ID FROM wp_posts x WHERE ${nonauto} ORDER BY x.post_date DESC, x.ID DESC LIMIT 1))`;
+    let inner = sql::select()
+        .from_as("wp_posts", "r")
+        .left_join("wp_posts", "p", sql::expr("p.ID = r.post_parent"))
+        .expression(sql::expr("r.ID").alias("ID"))
+        .expression(sql::expr("r.post_parent").alias("post_parent"))
+        .expression(sql::expr("CAST(r.post_author AS SIGNED)").alias("post_author"))
+        .expression(sql::expr("COALESCE((SELECT u.display_name FROM wp_users u WHERE u.ID = r.post_author), '')").alias("author_name"))
+        .expression(sql::expr("r.post_title").alias("post_title"))
+        .expression(sql::expr("r.post_content").alias("post_content"))
+        .expression(sql::expr("r.post_excerpt").alias("post_excerpt"))
+        .expression(sql::expr("r.post_name").alias("post_name"))
+        .expression(sql::expr(`DATE_FORMAT(r.post_date, ${f})`).alias("post_date"))
+        .expression(sql::expr(`DATE_FORMAT(r.post_modified, ${f})`).alias("post_modified"))
+        .expression(sql::expr(`DATE_FORMAT(r.post_modified_gmt, ${f})`).alias("post_modified_gmt"))
+        .expression(sql::expr("CAST(r.post_name LIKE CONCAT(r.post_parent, '-autosave%') AS SIGNED)").alias("is_autosave"))
+        .expression(sql::expr(`CAST(p.ID IS NOT NULL AND r.ID = ${current} AS SIGNED)`).alias("is_current"))
+        .expression(sql::expr("COALESCE(p.post_title, '')").alias("parent_title"))
+        .expression(sql::expr("COALESCE(p.post_type, '')").alias("parent_type"))
+        .expression(sql::expr("COALESCE(p.post_status, '')").alias("parent_status"))
+        .expression(sql::expr("CAST(COALESCE(p.post_author, 0) AS SIGNED)").alias("parent_author"))
+        .expression(sql::expr(`COALESCE(DATE_FORMAT(p.post_modified_gmt, ${f}), '')`).alias("parent_modified_gmt"))
+        .where(sql::expr("r.post_type = 'revision'"));
+    let q = sql::select().from_as(inner, "ar");
+    for c in ["ID", "post_parent", "post_author", "author_name", "post_title", "post_content", "post_excerpt",
+              "post_name", "post_date", "post_modified", "post_modified_gmt", "is_autosave", "is_current",
+              "parent_title", "parent_type", "parent_status", "parent_author", "parent_modified_gmt"] {
+        q = q.field(c);
+    }
+    q

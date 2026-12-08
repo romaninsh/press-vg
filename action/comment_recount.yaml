@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Recount comment_count of posts (approved comments, notes left out), for the desktop after a
+# raw edit of comment rows. Empty post_ids = every post that has comments.
+# Spec: notes/comment-moderation.md.
+kind: script
+label: Recount comments
+atomic: true
+params:
+  post_ids: { type: string, label: "Post ids, comma-separated (empty = all)", required: false }
+returns:
+  posts: { type: int }
+body: |
+  import "wp" as wp;
+  import "comments" as cm;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "edit_posts") { fail("Sorry, you are not allowed to edit comments on this post."); }
+  let db = #{ comment: table("comment"), post: table("post") };
+  let ids = wp::parse_ids(args.post_ids);
+  if ids.len() == 0 {
+    for p in table("post").where("comment_count", ">", 0).list() { ids.push(p.ID); }
+    for c in table("comment").list() { if !ids.contains(c.comment_post_ID) { ids.push(c.comment_post_ID); } }
+  }
+  cm::recount(db, ids);
+  #{ posts: ids.len() }

@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for user_update (page/users.yaml row action "Edit…"); the meta fields start empty:
+# a field left empty keeps its stored value only when removed from the form, so fill them in.
+kind: form
+dialog:
+  title: "Edit User ${row.user_login}"
+  confirm_label: Update User
+form:
+  fields:
+    - { name: id, type: int, label: User, default: "${row.ID}", readonly: true }
+    - { name: nickname, type: string, label: Nickname, default: "${row.user_login}" }
+    - { name: first_name, type: string, label: First Name, required: false }
+    - { name: last_name, type: string, label: Last Name, required: false }
+    - { name: display_name, type: string, label: Display name publicly as, default: "${row.display_name}", required: false }
+    - { name: email, type: string, label: Email, default: "${row.user_email}" }
+    - { name: url, type: string, label: Website, default: "${row.user_url}", required: false }
+    - { name: role, type: string, label: "Role (administrator, editor, author, contributor, subscriber; empty = keep)", required: false }

@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./workflow-schema-1.json
+# Auto-drafts older than 7 days deleted (WordPress's daily wp_scheduled_auto_draft_delete,
+# rebuilt on the rows: no WP-Cron, no page visit needed). The source is a query table because
+# a workflow's `where:` can't read the clock (FEEDBACK.md). Hourly; a deploy may instead run
+# `vantage-server run-workflow cleanup_auto_drafts --once` daily.
+# run_as: the session fields of application.yaml, as publish_scheduled (user 1, the install's
+# first administrator, as WP-Cron runs with full rights; caps ",*,").
+# Spec: agents/chunks/08-revisions/notes/cleanup-workflow.md.
+source: cleanup_auto_draft
+action: cleanup_auto_draft_delete
+run_as: { user_id: "1", user_login: system, display_name: System, role: administrator, caps: ",*," }
+poll: 1h

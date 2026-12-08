@@ -1,0 +1,98 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Chunk 07 public site: published posts only, as an anonymous visitor reads them
+# (notes/site-api.md). Protected posts (post_password set) come with empty content and
+# excerpt and a title-only haystack; the password itself never leaves the database.
+# comments_open: open and not closed by age (_close_comments_for_old_post).
+# category_tree_ids: term_ids of the post's categories and their ancestors (`,4,9,`);
+# tag_ids: term_ids of its tags. Dates are site time as text. Served as `posts`.
+datasource: wp
+title: Site post
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: post_title, type: string, flags: [title] }
+  - { name: post_name, type: string }
+  - { name: post_date, type: string }
+  - { name: post_date_gmt, type: string }
+  - { name: post_modified, type: string }
+  - { name: post_author, type: int }
+  - { name: author_name, type: string }
+  - { name: author_nicename, type: string }
+  - { name: content, type: string }
+  - { name: excerpt, type: string }
+  - { name: protected, type: int }
+  - { name: comment_status, type: string }
+  - { name: comments_open, type: int }
+  - { name: comment_count, type: int }
+  - { name: sticky, type: int }
+  - { name: thumbnail_id, type: int }
+  - { name: categories, type: string }
+  - { name: tags, type: string }
+  - { name: category_tree_ids, type: string }
+  - { name: tag_ids, type: string }
+  - { name: year, type: string }
+  - { name: month, type: string }
+  - { name: day, type: string }
+  - { name: haystack, type: string }
+deny:
+  actions: [insert, update, delete, delete_all, import]
+mysql:
+  rhai: |
+    let opt = |n| `(SELECT o.option_value FROM wp_options o WHERE o.option_name = '${n}' LIMIT 1)`;
+    let terms = |tax| `(SELECT CAST(JSON_ARRAYAGG(JSON_OBJECT('id', t.term_id, 'name', t.name, 'slug', t.slug, 'parent', tt.parent)) AS CHAR)
+        FROM wp_term_relationships tr
+        JOIN wp_term_taxonomy tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+        JOIN wp_terms t ON t.term_id = tt.term_id
+        WHERE tr.object_id = p.ID AND tt.taxonomy = '${tax}')`;
+    let tree = `(SELECT CONCAT(',', GROUP_CONCAT(CONCAT_WS(',', tt.term_id, NULLIF(tt.parent, 0), NULLIF(a1.parent, 0),
+            NULLIF(a2.parent, 0), NULLIF(a3.parent, 0), NULLIF(a4.parent, 0), NULLIF(a5.parent, 0))), ',')
+        FROM wp_term_relationships tr
+        JOIN wp_term_taxonomy tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'category'
+        LEFT JOIN wp_term_taxonomy a1 ON a1.term_id = tt.parent AND a1.taxonomy = 'category'
+        LEFT JOIN wp_term_taxonomy a2 ON a2.term_id = a1.parent AND a2.taxonomy = 'category'
+        LEFT JOIN wp_term_taxonomy a3 ON a3.term_id = a2.parent AND a3.taxonomy = 'category'
+        LEFT JOIN wp_term_taxonomy a4 ON a4.term_id = a3.parent AND a4.taxonomy = 'category'
+        LEFT JOIN wp_term_taxonomy a5 ON a5.term_id = a4.parent AND a5.taxonomy = 'category'
+        WHERE tr.object_id = p.ID)`;
+    let tag_ids = `(SELECT CONCAT(',', GROUP_CONCAT(tt.term_id), ',')
+        FROM wp_term_relationships tr
+        JOIN wp_term_taxonomy tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'post_tag'
+        WHERE tr.object_id = p.ID)`;
+    let locked = "p.post_password <> ''";
+    let closed_by_age = `(COALESCE(${opt.call("close_comments_for_old_posts")}, '0') = '1'
+        AND p.post_date_gmt < UTC_TIMESTAMP() - INTERVAL CAST(COALESCE(NULLIF(${opt.call("close_comments_days_old")}, ''), '14') AS SIGNED) DAY)`;
+    let inner = sql::select()
+        .from_as("wp_posts", "p")
+        .expression(sql::expr("p.ID").alias("ID"))
+        .expression(sql::expr("p.post_title").alias("post_title"))
+        .expression(sql::expr("p.post_name").alias("post_name"))
+        .expression(sql::expr("DATE_FORMAT(p.post_date, '%Y-%m-%d %H:%i:%s')").alias("post_date"))
+        .expression(sql::expr("DATE_FORMAT(p.post_date_gmt, '%Y-%m-%d %H:%i:%s')").alias("post_date_gmt"))
+        .expression(sql::expr("DATE_FORMAT(p.post_modified, '%Y-%m-%d %H:%i:%s')").alias("post_modified"))
+        .expression(sql::expr("p.post_author").alias("post_author"))
+        .expression(sql::expr("COALESCE((SELECT u.display_name FROM wp_users u WHERE u.ID = p.post_author), '')").alias("author_name"))
+        .expression(sql::expr("COALESCE((SELECT u.user_nicename FROM wp_users u WHERE u.ID = p.post_author), '')").alias("author_nicename"))
+        .expression(sql::expr(`IF(${locked}, '', p.post_content)`).alias("content"))
+        .expression(sql::expr(`IF(${locked}, '', p.post_excerpt)`).alias("excerpt"))
+        .expression(sql::expr(`CAST(${locked} AS SIGNED)`).alias("protected"))
+        .expression(sql::expr("p.comment_status").alias("comment_status"))
+        .expression(sql::expr(`CAST(p.comment_status = 'open' AND NOT ${closed_by_age} AS SIGNED)`).alias("comments_open"))
+        .expression(sql::expr("CAST(p.comment_count AS SIGNED)").alias("comment_count"))
+        .expression(sql::expr("CAST(COALESCE((SELECT o.option_value REGEXP CONCAT('i:[0-9]+;i:', p.ID, ';') FROM wp_options o WHERE o.option_name = 'sticky_posts'), 0) AS SIGNED)").alias("sticky"))
+        .expression(sql::expr("(SELECT CAST(pm.meta_value AS SIGNED) FROM wp_postmeta pm WHERE pm.post_id = p.ID AND pm.meta_key = '_thumbnail_id' LIMIT 1)").alias("thumbnail_id"))
+        .expression(sql::expr(terms.call("category")).alias("categories"))
+        .expression(sql::expr(terms.call("post_tag")).alias("tags"))
+        .expression(sql::expr(tree).alias("category_tree_ids"))
+        .expression(sql::expr(tag_ids).alias("tag_ids"))
+        .expression(sql::expr("DATE_FORMAT(p.post_date, '%Y')").alias("year"))
+        .expression(sql::expr("DATE_FORMAT(p.post_date, '%Y%m')").alias("month"))
+        .expression(sql::expr("DATE_FORMAT(p.post_date, '%Y%m%d')").alias("day"))
+        .expression(sql::expr(`IF(${locked}, p.post_title, CONCAT_WS(' ', p.post_title, p.post_excerpt, p.post_content))`).alias("haystack"))
+        .where(sql::expr("p.post_type = 'post' AND p.post_status = 'publish'"));
+    let q = sql::select().from_as(inner, "sp");
+    for c in ["ID", "post_title", "post_name", "post_date", "post_date_gmt", "post_modified", "post_author", "author_name",
+              "author_nicename", "content", "excerpt", "protected", "comment_status", "comments_open", "comment_count",
+              "sticky", "thumbnail_id", "categories", "tags", "category_tree_ids", "tag_ids", "year", "month", "day", "haystack"] {
+        q = q.field(c);
+    }
+    q

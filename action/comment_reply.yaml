@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Reply / Approve and Reply on the Comments list, Add Comment in the editor's Comments box
+# (wp_ajax_replyto_comment + wp_new_comment). The author is the signed-in user; the reply is
+# approved. IP and user agent stay empty (an action can't read the request's; FEEDBACK.md).
+# Spec: notes/comment-reply.md.
+kind: script
+label: Reply
+atomic: true
+params:
+  post_id: { type: int, label: Post }
+  parent_id: { type: int, label: "Reply to comment (0 = a new comment)", required: false }
+  content: { type: string, label: Comment }
+  approve_parent: { type: bool, label: Approve the comment replied to, required: false }
+returns:
+  comment_id: { type: int }
+  parent_approved: { type: bool }
+body: |
+  import "wp" as wp;
+  import "comments" as cm;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "edit_posts") { fail("Sorry, you are not allowed to edit comments on this post."); }
+  let db = #{ comment: table("comment"), commentmeta: table("commentmeta"), post: table("post"),
+              meta: table("postmeta"), option: table("option"), clock: table("site_clock"), who: who };
+  let post_id = parse_int(`${args.post_id}`);
+  let p = db.post.get(post_id);
+  if p == () { fail("Invalid post ID."); }
+  if !wp::can_edit_post(who.caps, who.me, p, "", db.option) { fail("Sorry, you are not allowed to edit comments on this post."); }
+  if ["draft", "pending", "trash", "auto-draft"].contains(p.post_status) { fail("You cannot reply to a comment on a draft post."); }
+  let content = `${args.content ?? ""}`;
+  content.trim();
+  if content == "" { fail("Please type your comment text."); }
+  content = wp::filter_content(content, who.caps);
+  let uid = who.me;
+  let u = table("user").get(uid);
+  if u == () { fail("Sorry, you must be logged in to reply to a comment."); }
+  let parent_id = parse_int(`${args.parent_id ?? 0}`);
+  let approved_parent = false;
+  if parent_id != 0 && args.approve_parent == true {
+    let pc = db.comment.get(parent_id);
+    if pc != () && pc.comment_post_ID == post_id && wp::text(pc.comment_approved) == "0" {
+      cm::guard(db, pc);
+      db.comment.patch(parent_id, #{ comment_approved: "1" });
+      cm::recount(db, [post_id]);
+      approved_parent = true;
+    }
+  }
+  let cid = cm::insert(db, #{
+    comment_post_ID: post_id, comment_parent: parent_id,
+    comment_author: wp::text(u.display_name), comment_author_email: wp::text(u.user_email),
+    comment_author_url: wp::text(u.user_url), comment_content: content,
+    user_id: uid, comment_approved: "1", comment_type: "comment",
+  });
+  #{ comment_id: cid, parent_approved: approved_parent }

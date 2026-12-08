@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Link table: a post (object_id) in a term_taxonomy. No id of its own; the pair is the key.
+datasource: wp
+title: Term relationship
+table: wp_term_relationships
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: string, flags: [id],
+      expr: 'sql::concat([sql::ident("object_id"), ":", sql::ident("term_taxonomy_id")])' }
+  - { name: object_id, label: Object, type: int, flags: [mandatory],
+      references: { table: post, kind: has_one, name: object } }
+  - { name: object.post_title, label: Object, type: string }
+  - { name: term_taxonomy_id, label: Term taxonomy, type: int, flags: [mandatory],
+      references: term_taxonomy }
+  - { name: term_taxonomy.taxonomy, label: Taxonomy, type: string }
+  - { name: term_order, label: Order, type: int }

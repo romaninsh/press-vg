@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for media_update (page/media.yaml row action "Edit details…").
+kind: form
+dialog:
+  title: "Edit Media #${row.ID}"
+  confirm_label: Update
+form:
+  fields:
+    - { name: id, type: int, label: Attachment, default: "${row.ID}", readonly: true }
+    - { name: title, type: string, label: Title, default: "${row.post_title}", required: false }
+    - { name: alt, type: string, label: Alternative Text, default: "${row.alt}", required: false }
+    - { name: caption, type: string, label: Caption, multiline: true, default: "${row.post_excerpt}", required: false }
+    - { name: description, type: string, label: Description, multiline: true, default: "${row.post_content}", required: false }
+    - { name: post_name, type: string, label: Slug, default: "${row.post_name}", required: false }
+    - { name: comment_status, type: string, label: Comments, choices: [open, closed], default: "${row.comment_status}", required: false }
+    - { name: ping_status, type: string, label: Pings, choices: [open, closed], default: "${row.ping_status}", required: false }

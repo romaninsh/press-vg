@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Chunk 07 public site: published pages (notes/site-api.md). Protected pages come with empty
+# content and a title-only haystack. comments_open ignores the age rule (WordPress applies it
+# to posts only). Served as `pages`, loaded whole (a site has tens of pages, not thousands).
+datasource: wp
+title: Site page
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: post_title, type: string, flags: [title] }
+  - { name: post_name, type: string }
+  - { name: post_parent, type: int }
+  - { name: menu_order, type: int }
+  - { name: post_date, type: string }
+  - { name: post_modified, type: string }
+  - { name: post_author, type: int }
+  - { name: author_name, type: string }
+  - { name: content, type: string }
+  - { name: protected, type: int }
+  - { name: comments_open, type: int }
+  - { name: comment_count, type: int }
+  - { name: thumbnail_id, type: int }
+  - { name: template, type: string }
+  - { name: haystack, type: string }
+deny:
+  actions: [insert, update, delete, delete_all, import]
+mysql:
+  rhai: |
+    let locked = "p.post_password <> ''";
+    let inner = sql::select()
+        .from_as("wp_posts", "p")
+        .expression(sql::expr("p.ID").alias("ID"))
+        .expression(sql::expr("p.post_title").alias("post_title"))
+        .expression(sql::expr("p.post_name").alias("post_name"))
+        .expression(sql::expr("p.post_parent").alias("post_parent"))
+        .expression(sql::expr("p.menu_order").alias("menu_order"))
+        .expression(sql::expr("DATE_FORMAT(p.post_date, '%Y-%m-%d %H:%i:%s')").alias("post_date"))
+        .expression(sql::expr("DATE_FORMAT(p.post_modified, '%Y-%m-%d %H:%i:%s')").alias("post_modified"))
+        .expression(sql::expr("p.post_author").alias("post_author"))
+        .expression(sql::expr("COALESCE((SELECT u.display_name FROM wp_users u WHERE u.ID = p.post_author), '')").alias("author_name"))
+        .expression(sql::expr(`IF(${locked}, '', p.post_content)`).alias("content"))
+        .expression(sql::expr(`CAST(${locked} AS SIGNED)`).alias("protected"))
+        .expression(sql::expr("CAST(p.comment_status = 'open' AS SIGNED)").alias("comments_open"))
+        .expression(sql::expr("CAST(p.comment_count AS SIGNED)").alias("comment_count"))
+        .expression(sql::expr("(SELECT CAST(pm.meta_value AS SIGNED) FROM wp_postmeta pm WHERE pm.post_id = p.ID AND pm.meta_key = '_thumbnail_id' LIMIT 1)").alias("thumbnail_id"))
+        .expression(sql::expr("COALESCE((SELECT pm.meta_value FROM wp_postmeta pm WHERE pm.post_id = p.ID AND pm.meta_key = '_wp_page_template' LIMIT 1), 'default')").alias("template"))
+        .expression(sql::expr(`IF(${locked}, p.post_title, CONCAT_WS(' ', p.post_title, p.post_excerpt, p.post_content))`).alias("haystack"))
+        .where(sql::expr("p.post_type = 'page' AND p.post_status = 'publish'"));
+    let q = sql::select().from_as(inner, "sg");
+    for c in ["ID", "post_title", "post_name", "post_parent", "menu_order", "post_date", "post_modified", "post_author",
+              "author_name", "content", "protected", "comments_open", "comment_count", "thumbnail_id", "template", "haystack"] {
+        q = q.field(c);
+    }
+    q

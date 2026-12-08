@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Chunk 11 contract for the public site: the user's styles of the active theme (the same row as
+# admin_global_styles), post_content only. The site finds which variation it is and applies
+# its colours and fonts. Served by the `site` API as `global_styles`.
+datasource: wp
+title: Site global styles
+id_column: ID
+deny:
+  actions: [insert, update, delete, delete_all, import]
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: post_content, type: string }
+mysql:
+  rhai: |
+    let pick = "SELECT p2.ID FROM wp_posts p2 JOIN wp_term_relationships r ON r.object_id = p2.ID JOIN wp_term_taxonomy tt ON tt.term_taxonomy_id = r.term_taxonomy_id AND tt.taxonomy = 'wp_theme' JOIN wp_terms t ON t.term_id = tt.term_id WHERE p2.post_type = 'wp_global_styles' AND p2.post_status = 'publish' AND t.name = (SELECT o.option_value FROM wp_options o WHERE o.option_name = 'stylesheet' LIMIT 1) ORDER BY p2.post_date DESC, p2.ID DESC LIMIT 1";
+    sql::select()
+        .from_as("wp_posts", "p")
+        .expression(sql::expr("p.ID").alias("ID"))
+        .expression(sql::expr("p.post_content").alias("post_content"))
+        .where(sql::expr(`p.ID = (${pick})`))

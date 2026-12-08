@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The Users list of the web admin (chunk 05, notes/users-list.md): one row per wp_users row with
+# the meta the screens show. Never selects user_pass or user_activation_key.
+# role: the first key of wp_capabilities set to true that is a role of wp_user_roles (WordPress
+# writes the role first), '' for none; role_name from the same option. No role names here.
+# Rule: people without list_users read only their own row (the Profile).
+datasource: wp
+title: Admin user
+id_column: ID
+# Users change only through the user_* actions.
+deny:
+  actions: [insert, update, delete, delete_all, import]
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: user_login, label: Username, type: string, flags: [title] }
+  - { name: user_nicename, type: string }
+  - { name: user_email, label: Email, type: string }
+  - { name: user_url, label: Website, type: string }
+  - { name: user_registered, label: Registered, type: string }
+  - { name: display_name, label: Name, type: string }
+  - { name: first_name, type: string }
+  - { name: last_name, type: string }
+  - { name: nickname, type: string }
+  - { name: description, type: string }
+  - { name: role, label: Role key, type: string }
+  - { name: role_name, label: Role, type: string }
+  - { name: caps_meta, type: string }
+  - { name: show_admin_bar_front, type: string }
+  - { name: admin_color, type: string }
+  - { name: posts, label: Posts, type: int }
+  - { name: has_content, type: int }
+  - { name: name, type: string }
+  - { name: haystack, type: string }
+invariants:
+  ID:
+    script: |
+      let c = session.caps ?? "";
+      if !(c.contains(",list_users,") || c.contains(",*,")) {
+        table.where("ID", session.user_id);
+      }
+mysql:
+  rhai: |
+    let meta = |k| `COALESCE((SELECT m.meta_value FROM wp_usermeta m WHERE m.user_id = wp_users.ID AND m.meta_key = '${k}' LIMIT 1), '')`;
+    let caps = meta.call("wp_capabilities");
+    let roles = "COALESCE((SELECT o.option_value FROM wp_options o WHERE o.option_name = 'wp_user_roles'), '')";
+    let first_key = `SUBSTRING_INDEX(SUBSTRING_INDEX(COALESCE(REGEXP_SUBSTR(${caps}, 's:[0-9]+:"[^"]+";b:1;'), ''), '"', 2), '"', -1)`;
+    let role = `IF(${first_key} <> '' AND LOCATE(CONCAT('"', ${first_key}, '";a:2:{s:4:"name";'), ${roles}) > 0, ${first_key}, '')`;
+    let role_name = `IF(${role} = '', '', SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(${roles}, CONCAT('"', ${role}, '";a:2:{s:4:"name";s:'), -1), '"', 2), '"', -1))`;
+    sql::select()
+        .from("wp_users")
+        .field("ID")
+        .field("user_login")
+        .field("user_nicename")
+        .field("user_email")
+        .field("user_url")
+        .expression(sql::expr("DATE_FORMAT(wp_users.user_registered, '%Y-%m-%d %H:%i:%s')").alias("user_registered"))
+        .field("display_name")
+        .expression(sql::expr(meta.call("first_name")).alias("first_name"))
+        .expression(sql::expr(meta.call("last_name")).alias("last_name"))
+        .expression(sql::expr(meta.call("nickname")).alias("nickname"))
+        .expression(sql::expr(meta.call("description")).alias("description"))
+        .expression(sql::expr(role).alias("role"))
+        .expression(sql::expr(role_name).alias("role_name"))
+        .expression(sql::expr(caps).alias("caps_meta"))
+        .expression(sql::expr(meta.call("show_admin_bar_front")).alias("show_admin_bar_front"))
+        .expression(sql::expr(meta.call("admin_color")).alias("admin_color"))
+        .expression(sql::expr("CAST((SELECT COUNT(*) FROM wp_posts p WHERE p.post_author = wp_users.ID AND p.post_type = 'post' AND p.post_status IN ('publish', 'private')) AS SIGNED)").alias("posts"))
+        .expression(sql::expr("CAST(EXISTS(SELECT 1 FROM wp_posts p WHERE p.post_author = wp_users.ID) OR EXISTS(SELECT 1 FROM wp_links l WHERE l.link_owner = wp_users.ID) AS SIGNED)").alias("has_content"))
+        .expression(sql::expr(`TRIM(CONCAT(${meta.call("first_name")}, ' ', ${meta.call("last_name")}))`).alias("name"))
+        .expression(sql::expr("CONCAT_WS(' ', wp_users.user_login, wp_users.user_url, wp_users.user_email, wp_users.user_nicename, wp_users.display_name)").alias("haystack"))

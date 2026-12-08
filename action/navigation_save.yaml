@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Appearance > Menus > Save Menu: the menu's items written as WordPress's block markup into the
+# wp_navigation post (byte for byte as the block editor writes it), an optional rename (slug
+# kept), post_modified now and a revision. Rules in lib/navigation.rhai.
+# Spec: agents/chunks/09-menus/notes/navigation-markup.md, menus-screen.md.
+kind: script
+label: Save Menu
+atomic: true
+params:
+  id: { type: int, label: Menu }
+  items: { type: string, label: "Items (JSON)" }
+  title: { type: string, label: "Menu Name (empty = unchanged)", required: false }
+returns:
+  id: { type: int }
+  content: { type: string }
+body: |
+  import "wp" as wp;
+  import "navigation" as nav;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  nav::require_theme_options(who.caps);
+  let db = #{ post: table("post"), meta: table("postmeta"), term: table("term"), tax: table("term_taxonomy"),
+              option: table("option"), clock: table("site_clock") };
+  let id = parse_int(`${args.id}`);
+  let p = nav::menu_row(db, id);
+  let items = nav::prepare(db, nav::parse_items(args.items), 1);
+  let content = nav::serialize(items);
+  let patch = #{ post_content: content };
+  if args.title != () {
+    let t = `${args.title}`;
+    t.trim();
+    if t == "" && `${args.title}` != "" { fail("Enter a menu name."); }
+    if t != "" { patch.post_title = t; }
+  }
+  let m = wp::modified_now(wp::site_tz(db), db.clock);
+  patch.post_modified = m.post_modified;
+  patch.post_modified_gmt = m.post_modified_gmt;
+  db.post.patch(id, patch);
+  wp::save_revision(db, id, who.me);
+  #{ id: id, content: content }

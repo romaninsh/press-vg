@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for comment_quick_edit (comments page row action "Quick Edit…").
+kind: form
+dialog:
+  title: "Quick Edit comment #${row.comment_ID}"
+  confirm_label: Update Comment
+form:
+  fields:
+    - { name: id, type: int, label: Comment, default: "${row.comment_ID}", readonly: true }
+    - { name: content, type: string, label: Comment, multiline: true, default: "${row.comment_content}" }
+    - { name: author, type: string, label: Name, default: "${row.comment_author}", required: false }
+    - { name: email, type: string, label: Email, default: "${row.comment_author_email}", required: false }
+    - { name: url, type: string, label: URL, default: "${row.comment_author_url}", required: false }

@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Writing Settings: Save Changes. Only Default Post Category is on the screen; Default Post
+# Format, Post via email and Update Services are postponed and keep their values (unlike
+# WordPress, options the screen doesn't show are never blanked).
+# Spec: agents/chunks/06-settings/notes/settings-writing.md.
+kind: script
+label: Save Writing Settings
+params:
+  default_category: { type: int, label: "Default Post Category (term id)" }
+returns:
+  saved: { type: bool }
+body: |
+  import "wp" as wp;
+  import "wp_options" as wo;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  wo::require_manage_options(who.caps);
+  let cat = wo::absint(args.default_category);
+  if table("term_taxonomy").where("term_id", cat).where("taxonomy", "category").count() == 0 { fail("Invalid category."); }
+  wo::set(table("option"), "default_category", `${cat}`);
+  #{ saved: true }

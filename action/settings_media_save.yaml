@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Media Settings: Save Changes. Sizes through absint, checkboxes "1" / "". The options WordPress
+# blanks because its form doesn't show them (image_default_*) are left alone.
+# Spec: agents/chunks/06-settings/notes/settings-media.md.
+kind: script
+label: Save Media Settings
+atomic: true
+params:
+  thumbnail_size_w: { type: int, label: Thumbnail Width }
+  thumbnail_size_h: { type: int, label: Thumbnail Height }
+  thumbnail_crop: { type: bool, label: Crop thumbnail to exact dimensions, required: false }
+  medium_size_w: { type: int, label: Medium Max Width }
+  medium_size_h: { type: int, label: Medium Max Height }
+  large_size_w: { type: int, label: Large Max Width }
+  large_size_h: { type: int, label: Large Max Height }
+  uploads_use_yearmonth_folders: { type: bool, label: Organize my uploads into month- and year-based folders, required: false }
+returns:
+  saved: { type: bool }
+body: |
+  import "wp" as wp;
+  import "wp_options" as wo;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  wo::require_manage_options(who.caps);
+  let options = table("option");
+  for n in ["thumbnail_size_w", "thumbnail_size_h"] { wo::set(options, n, `${wo::absint(args[n])}`); }
+  wo::set(options, "thumbnail_crop", wo::checkbox(args.thumbnail_crop));
+  for n in ["medium_size_w", "medium_size_h", "large_size_w", "large_size_h"] { wo::set(options, n, `${wo::absint(args[n])}`); }
+  wo::set(options, "uploads_use_yearmonth_folders", wo::checkbox(args.uploads_use_yearmonth_folders));
+  #{ saved: true }

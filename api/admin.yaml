@@ -1,0 +1,226 @@
+# yaml-language-server: $schema=./api-schema-1.json
+# The web admin (wp-admin look-alike). People sign in with the `sign_in` action.
+# Every entity is read-only: writes go through the actions below (chunk 01 specs).
+title: Press admin
+entities:
+  - name: posts
+    observe: admin_post
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [post_title, post_status, post_author, author_name, post_name, post_date, post_modified,
+                post_password, comment_status, ping_status, post_excerpt, summary, thumbnail_id,
+                has_password, sticky, comment_count, pending_comments, categories, tags, month, category_ids, tag_ids,
+                content_preview]
+      filter: [post_status, post_author, month, category_ids, tag_ids, post_title, haystack, sticky, ID]
+      default_sort: -post_date
+    api: { sortable: [post_title, post_date, comment_count, post_modified], refresh: 10 }
+  - name: pages
+    observe: admin_page
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [post_title, post_status, post_author, author_name, post_name, post_password, comment_status,
+                ping_status, guid, post_date, post_modified, month, has_password, comment_count,
+                pending_comments, post_parent, parent_title, menu_order, depth, tree_key, page_template,
+                page_state]
+      filter: [post_status, post_author, month, post_title, haystack, post_parent, ID, tree_key]
+      default_sort: tree_key
+    api: { sortable: [tree_key, post_title, comment_count, post_date, post_modified], refresh: 10 }
+  - name: comments
+    observe: admin_comment
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [comment_post_ID, comment_author, comment_author_email, comment_author_url, comment_author_IP,
+                comment_date, comment_date_gmt, comment_content, comment_approved, comment_type, type_group,
+                comment_parent, parent_author, user_id, post_title, post_type, post_status, post_guid,
+                post_comment_count, post_pending]
+      filter: [comment_approved, user_id, comment_post_ID, type_group, haystack, comment_ID, comment_parent]
+      default_sort: -comment_date_gmt
+    api: { sortable: [comment_author, comment_post_ID, comment_date_gmt], refresh: 30 }
+  - name: post_edit
+    observe: admin_post_edit
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [post_title, post_content, post_excerpt, post_status, post_name, post_author, post_date,
+                post_date_gmt, post_modified, post_modified_gmt, post_password, comment_status, ping_status, guid,
+                category_ids, tags, sticky, last_editor, thumbnail_id, post_type, post_parent, menu_order,
+                page_template]
+      filter: [post_status]
+    # Saves write `post`, not this query table: re-read it so the editor shows the saved post (08 live check).
+    api: { refresh: 10 }
+  - name: post_months
+    observe: admin_post_month
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [post_type, month, label, posts]
+      filter: [post_type]
+      default_sort: -month
+    api: { sortable: [month] }
+  - name: categories
+    observe: admin_category
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [term_id, name, slug, description, parent, parent_id, depth, path, posts]
+      filter: [name, slug, parent_id]
+      default_sort: path
+    api: { sortable: [name, description, slug, posts, path] }
+  - name: tags
+    observe: admin_tag
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [term_id, name, slug, description, posts]
+      filter: [name, slug]
+      default_sort: name
+    api: { sortable: [name, description, slug, posts] }
+  - name: authors
+    observe: admin_author
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [display_name, user_login, label]
+      default_sort: display_name
+  - name: glance
+    observe: admin_glance
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [published_posts, published_pages, approved_comments, moderated_comments, blog_public]
+  - name: site
+    observe: admin_site
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [blogname, blogdescription, siteurl, home, permalink_structure, category_base, tag_base,
+                date_format, time_format, start_of_week, timezone_string, gmt_offset, offset_minutes,
+                show_on_front, page_on_front, page_for_posts, wp_page_for_privacy_policy, posts_per_page,
+                default_comment_status, default_ping_status, default_category, site_logo, site_icon,
+                stylesheet]
+  # chunk 05: users (the rule shows people without list_users only their own row)
+  - name: users
+    observe: admin_user
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [user_login, user_nicename, user_email, user_url, user_registered, display_name, first_name,
+                last_name, nickname, description, role, role_name, caps_meta, show_admin_bar_front, posts,
+                has_content, name]
+      filter: [role, user_email, user_login, ID, haystack, user_url, caps_meta]
+      default_sort: user_login
+    api: { sortable: [user_login, user_email] }
+  - name: user_role_counts
+    observe: admin_user_role_count
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [role_name, users]
+  - name: roles
+    observe: admin_role
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [name, position, editable]
+      default_sort: position
+  # chunk 06: settings (manage_options only) and the time zone list
+  - name: settings
+    observe: admin_settings
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [blogname, blogdescription, site_icon, siteurl, home, admin_email, new_admin_email,
+                users_can_register, default_role, WPLANG, timezone_string, gmt_offset, date_format, time_format,
+                start_of_week, offset_minutes, local_now, utc_now, default_category, default_post_format,
+                default_email_category, mailserver_url, mailserver_port, mailserver_login, ping_sites,
+                show_on_front, page_on_front, page_for_posts, posts_per_page, posts_per_rss, rss_use_excerpt,
+                blog_public, default_pingback_flag, default_ping_status, default_comment_status,
+                require_name_email, comment_registration, close_comments_for_old_posts, close_comments_days_old,
+                show_comments_cookies_opt_in, thread_comments, thread_comments_depth, page_comments,
+                comments_per_page, default_comments_page, comment_order, comments_notify, moderation_notify,
+                wp_notes_notify, comment_moderation, comment_previously_approved, comment_max_links,
+                moderation_keys, disallowed_keys, show_avatars, avatar_rating, avatar_default, thumbnail_size_w,
+                thumbnail_size_h, thumbnail_crop, medium_size_w, medium_size_h, large_size_w, large_size_h,
+                uploads_use_yearmonth_folders, permalink_structure, category_base, tag_base,
+                wp_page_for_privacy_policy, privacy_page_status, privacy_page_title]
+  - name: timezones
+    observe: admin_timezone
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [name]
+      default_sort: name
+  # chunk 03: the Media Library (upload_files only), its months, and what media can attach to
+  - name: media
+    observe: admin_media
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [post_title, post_excerpt, post_content, post_name, post_status, post_author, author_name,
+                post_date, post_modified, month, post_mime_type, mime_group, post_parent, parent_title,
+                parent_type, comment_status, ping_status, comment_count, guid, file, alt, width, height,
+                filesize, thumb_file, medium_file, large_file, sizes_text]
+      filter: [ID, post_mime_type, mime_group, post_parent, post_author, month, haystack]
+      default_sort: -post_date
+    api: { sortable: [post_title, author_name, parent_title, post_date] }
+  - name: media_months
+    observe: admin_media_month
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [month, label, items]
+      default_sort: -month
+    api: { sortable: [month] }
+  - name: attach_targets
+    observe: admin_attach_target
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [post_title, post_type, post_status, post_date]
+      filter: [haystack, post_type]
+      default_sort: -post_date
+    api: { sortable: [post_date] }
+  # chunk 08: revisions and autosaves of a post (Revisions box, compare screen) and active edit locks
+  - name: revisions
+    observe: admin_revision
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [post_parent, post_author, author_name, post_title, post_content, post_excerpt, post_name, post_date,
+                post_modified, post_modified_gmt, is_autosave, is_current, parent_title, parent_type, parent_status,
+                parent_modified_gmt]
+      filter: [post_parent, ID, is_autosave]
+      default_sort: -post_date
+    api: { sortable: [post_date, ID], refresh: 10 }
+  - name: post_locks
+    observe: admin_post_lock
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [lock_user, lock_name, lock_time]
+      filter: [ID, lock_user]
+    api: { refresh: 10 }
+  # chunk 09: menus (wp_navigation posts; in_header marks the one the site header shows)
+  - name: navigations
+    observe: admin_navigation
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [post_title, post_name, post_status, post_content, post_date, post_modified, in_header]
+      filter: [ID, post_status, in_header]
+      default_sort: post_title
+    api: { sortable: [post_title, post_date] }
+  # chunk 11: style variations (generated data) and the user's styles post of the active theme
+  - name: style_variations
+    observe: style_variation
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [slug, title, sort, colors, heading_font, body_font, content]
+      default_sort: sort
+  - name: global_styles
+    observe: admin_global_styles
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [post_title, post_content, post_modified]
+# Every uploaded file, public as WordPress's uploads folder is: /wp-content/uploads/2026~12~x.jpg
+# (a route id can't hold `/`, so the path's slashes are `~`; table upload_file_served).
+# Chunk 03 notes/storage.md "Serving", questions.md V1.
+media:
+  /wp-content/uploads/: { table: upload_file_served, column: content, content_type: content_type, access: public, cache: 86400 }
+actions: [sign_in, sign_out, post_trash, post_restore, post_delete, posts_empty_trash, post_new,
+          post_save, post_quick_edit, post_bulk_edit, quick_draft, term_add, term_update, term_delete,
+          screen_options_get, screen_options_save, page_templates,
+          comment_approve, comment_unapprove, comment_spam, comment_unspam, comment_trash, comment_restore,
+          comment_delete, comment_empty, comment_reply, comment_quick_edit, comment_save,
+          user_create, user_update, user_set_role, user_delete, user_sessions_end,
+          settings_general_save, settings_writing_save, settings_reading_save, settings_discussion_save,
+          settings_media_save, settings_permalink_save, settings_privacy_set_page, settings_privacy_create_page,
+          media_upload_start, media_upload_finish, media_update, media_attach, media_detach, media_delete,
+          post_set_thumbnail, post_remove_thumbnail, settings_site_icon_save,
+          post_autosave, post_lock_take, post_lock_release, revision_restore,
+          dashboard_prefs_get, dashboard_box_toggle, dashboard_box_collapse, dashboard_box_move, welcome_panel_set,
+          navigation_save, navigation_create, navigation_delete, styles_apply, site_identity_save]
+auth:
+  local: session

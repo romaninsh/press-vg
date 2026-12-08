@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Chunk 07 public site: search over published posts and pages together (WordPress's
+# searchable types; attachments left out). Protected rows: title-only haystack, no content.
+# Ordered by date (questions A6: no relevance ranking). Served as `search_results`.
+datasource: wp
+title: Site search result
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: post_type, type: string }
+  - { name: post_title, type: string, flags: [title] }
+  - { name: post_name, type: string }
+  - { name: post_date, type: string }
+  - { name: post_author, type: int }
+  - { name: author_name, type: string }
+  - { name: content, type: string }
+  - { name: protected, type: int }
+  - { name: thumbnail_id, type: int }
+  - { name: post_parent, type: int }
+  - { name: haystack, type: string }
+deny:
+  actions: [insert, update, delete, delete_all, import]
+mysql:
+  rhai: |
+    let locked = "p.post_password <> ''";
+    let inner = sql::select()
+        .from_as("wp_posts", "p")
+        .expression(sql::expr("p.ID").alias("ID"))
+        .expression(sql::expr("p.post_type").alias("post_type"))
+        .expression(sql::expr("p.post_title").alias("post_title"))
+        .expression(sql::expr("p.post_name").alias("post_name"))
+        .expression(sql::expr("DATE_FORMAT(p.post_date, '%Y-%m-%d %H:%i:%s')").alias("post_date"))
+        .expression(sql::expr("p.post_author").alias("post_author"))
+        .expression(sql::expr("COALESCE((SELECT u.display_name FROM wp_users u WHERE u.ID = p.post_author), '')").alias("author_name"))
+        .expression(sql::expr(`IF(${locked}, '', p.post_content)`).alias("content"))
+        .expression(sql::expr(`CAST(${locked} AS SIGNED)`).alias("protected"))
+        .expression(sql::expr("(SELECT CAST(pm.meta_value AS SIGNED) FROM wp_postmeta pm WHERE pm.post_id = p.ID AND pm.meta_key = '_thumbnail_id' LIMIT 1)").alias("thumbnail_id"))
+        .expression(sql::expr("p.post_parent").alias("post_parent"))
+        .expression(sql::expr(`IF(${locked}, p.post_title, CONCAT_WS(' ', p.post_title, p.post_excerpt, p.post_content))`).alias("haystack"))
+        .where(sql::expr("p.post_type IN ('post', 'page') AND p.post_status = 'publish'"));
+    let q = sql::select().from_as(inner, "ss");
+    for c in ["ID", "post_type", "post_title", "post_name", "post_date", "post_author", "author_name", "content",
+              "protected", "thumbnail_id", "post_parent", "haystack"] {
+        q = q.field(c);
+    }
+    q

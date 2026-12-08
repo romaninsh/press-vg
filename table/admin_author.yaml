@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# People who can write posts (administrator, editor, author, contributor), for the Author
+# selects of the editor, Quick Edit and Bulk Edit: "Display Name (login)".
+datasource: wp
+title: Author
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: display_name, type: string }
+  - { name: user_login, type: string }
+  - { name: label, type: string, flags: [title] }
+mysql:
+  rhai: |
+    sql::select()
+        .from("wp_users")
+        .inner_join("wp_usermeta", "m", sql::expr("m.user_id = wp_users.ID AND m.meta_key = 'wp_capabilities'"))
+        .expression(sql::expr("wp_users.ID").alias("ID"))
+        .expression(sql::expr("wp_users.display_name").alias("display_name"))
+        .expression(sql::expr("wp_users.user_login").alias("user_login"))
+        .expression(sql::expr("CONCAT(wp_users.display_name, ' (', wp_users.user_login, ')')").alias("label"))
+        .where(sql::expr("(m.meta_value LIKE '%\"administrator\"%' OR m.meta_value LIKE '%\"editor\"%' OR m.meta_value LIKE '%\"author\"%' OR m.meta_value LIKE '%\"contributor\"%')"))
+        .order_by(sql::expr("wp_users.display_name"), "asc")

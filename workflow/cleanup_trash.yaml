@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./workflow-schema-1.json
+# Posts, pages and comments left in the Trash for 30 days deleted (WordPress's daily
+# wp_scheduled_delete). The source query table compares _wp_trash_meta_time with the database
+# clock (a workflow's `where:` can't read it). Hourly; a deploy may instead run
+# `vantage-server run-workflow cleanup_trash --once` daily.
+# run_as: as cleanup_auto_drafts (user 1, caps ",*,").
+# Spec: agents/chunks/08-revisions/notes/cleanup-workflow.md.
+source: cleanup_trash
+action: cleanup_trash_delete
+run_as: { user_id: "1", user_login: system, display_name: System, role: administrator, caps: ",*," }
+poll: 1h

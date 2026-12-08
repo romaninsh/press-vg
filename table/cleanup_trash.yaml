@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Posts and comments in the Trash for 30 days (wp_scheduled_delete, EMPTY_TRASH_DAYS): the
+# source of workflow/cleanup_trash.yaml. One row per `_wp_trash_meta_time` older than 30 days:
+# id "post:<ID>" / "comment:<comment_ID>", in_trash 1 when the post / comment is still in the
+# Trash (0: restored or gone, so only its trash meta is deleted). 30 is wp::empty_trash_days().
+# The SQL builder has no UNION: a two-row derived table (WordPress always has the `siteurl`
+# and `home` options) gives the two kinds, each left-joined to its meta table (FEEDBACK.md).
+# Spec: agents/chunks/08-revisions/notes/cleanup-workflow.md.
+datasource: wp
+title: Trash due for deletion
+id_column: id
+columns:
+  - { name: id, type: string, flags: [id] }
+  - { name: kind, label: Kind, type: string }
+  - { name: object_id, label: Id, type: int, flags: [title] }
+  - { name: in_trash, label: In the Trash, type: int }
+deny:
+  actions: [insert, update, delete, delete_all, import]
+mysql:
+  rhai: |
+    let kinds = sql::select()
+        .from("wp_options")
+        .expression(sql::expr("IF(option_name = 'siteurl', 'post', 'comment')").alias("kind"))
+        .where(sql::expr("option_name IN ('siteurl', 'home')"));
+    let inner = sql::select()
+        .from_as(kinds, "k")
+        .left_join("wp_postmeta", "pm", sql::expr(`k.kind = 'post' AND pm.meta_key = '_wp_trash_meta_time' AND CAST(pm.meta_value AS UNSIGNED) < UNIX_TIMESTAMP() - 30 * 86400`))
+        .left_join("wp_commentmeta", "cm", sql::expr(`k.kind = 'comment' AND cm.meta_key = '_wp_trash_meta_time' AND CAST(cm.meta_value AS UNSIGNED) < UNIX_TIMESTAMP() - 30 * 86400`))
+        .left_join("wp_posts", "p", sql::expr("p.ID = pm.post_id"))
+        .left_join("wp_comments", "c", sql::expr("c.comment_ID = cm.comment_id"))
+        .distinct()
+        .expression(sql::expr("CONCAT(k.kind, ':', COALESCE(pm.post_id, cm.comment_id))").alias("id"))
+        .expression(sql::expr("k.kind").alias("kind"))
+        .expression(sql::expr("CAST(COALESCE(pm.post_id, cm.comment_id) AS SIGNED)").alias("object_id"))
+        .expression(sql::expr("CAST(IF(k.kind = 'post', COALESCE(p.post_status = 'trash', 0), COALESCE(c.comment_approved = 'trash', 0)) AS SIGNED)").alias("in_trash"))
+        .where(sql::expr("(pm.meta_id IS NOT NULL OR cm.meta_id IS NOT NULL)"));
+    sql::select().from_as(inner, "ct").field("id").field("kind").field("object_id").field("in_trash")

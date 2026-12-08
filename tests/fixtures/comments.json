@@ -1,0 +1,285 @@
+{
+ "admin_identity": [
+  {
+   "ID": 0,
+   "user_login": "scheduler",
+   "user_email": "",
+   "display_name": "Scheduler",
+   "user_status": 0
+  },
+  {
+   "ID": 1,
+   "user_login": "demo",
+   "user_email": "demo@example.com",
+   "display_name": "demo",
+   "user_status": 0
+  }
+ ],
+ "user": [
+  {
+   "ID": 1,
+   "user_login": "demo",
+   "user_nicename": "demo",
+   "user_email": "demo@example.com",
+   "user_url": "http://localhost:8080",
+   "display_name": "demo",
+   "user_status": 0,
+   "user_activation_key": ""
+  }
+ ],
+ "post": [
+  {
+   "ID": 401,
+   "post_type": "post",
+   "post_status": "publish",
+   "post_title": "Test 04: Post",
+   "post_name": "test-04-post",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_author": 1,
+   "comment_status": "open",
+   "ping_status": "open",
+   "comment_count": 3,
+   "post_date": "2026-02-01 09:00:00",
+   "post_date_gmt": "2026-02-01 09:00:00",
+   "post_modified": "2026-02-01 09:00:00",
+   "post_modified_gmt": "2026-02-01 09:00:00",
+   "guid": "http://localhost:8080/?p=401"
+  },
+  {
+   "ID": 402,
+   "post_type": "post",
+   "post_status": "draft",
+   "post_title": "Test 04: Draft",
+   "post_name": "",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_author": 1,
+   "comment_status": "open",
+   "ping_status": "open",
+   "comment_count": 0,
+   "post_date": "2026-02-01 09:00:00",
+   "post_date_gmt": "2026-02-01 09:00:00",
+   "post_modified": "2026-02-01 09:00:00",
+   "post_modified_gmt": "2026-02-01 09:00:00",
+   "guid": "http://localhost:8080/?p=402"
+  }
+ ],
+ "postmeta": [],
+ "term_relationship": [],
+ "term_taxonomy": [],
+ "comment": [
+  {
+   "comment_ID": 501,
+   "comment_post_ID": 401,
+   "comment_author": "Test 04 Ann",
+   "comment_author_email": "ann@example.com",
+   "comment_author_url": "",
+   "comment_author_IP": "203.0.113.5",
+   "comment_content": "Test 04: approved one",
+   "comment_approved": "1",
+   "comment_type": "comment",
+   "comment_parent": 0,
+   "user_id": 0,
+   "comment_karma": 0,
+   "comment_agent": "",
+   "comment_date": "2026-02-10 10:00:00",
+   "comment_date_gmt": "2026-02-10 10:00:00"
+  },
+  {
+   "comment_ID": 502,
+   "comment_post_ID": 401,
+   "comment_author": "Test 04 Bob",
+   "comment_author_email": "bob@example.com",
+   "comment_author_url": "",
+   "comment_author_IP": "",
+   "comment_content": "Test 04: pending one",
+   "comment_approved": "0",
+   "comment_type": "comment",
+   "comment_parent": 0,
+   "user_id": 0,
+   "comment_karma": 0,
+   "comment_agent": "",
+   "comment_date": "2026-02-10 11:00:00",
+   "comment_date_gmt": "2026-02-10 11:00:00"
+  },
+  {
+   "comment_ID": 503,
+   "comment_post_ID": 401,
+   "comment_author": "Test 04 Cy",
+   "comment_author_email": "",
+   "comment_author_url": "",
+   "comment_author_IP": "",
+   "comment_content": "Test 04: reply to Ann",
+   "comment_approved": "1",
+   "comment_type": "comment",
+   "comment_parent": 501,
+   "user_id": 0,
+   "comment_karma": 0,
+   "comment_agent": "",
+   "comment_date": "2026-02-10 12:00:00",
+   "comment_date_gmt": "2026-02-10 12:00:00"
+  },
+  {
+   "comment_ID": 504,
+   "comment_post_ID": 401,
+   "comment_author": "Test 04 Spammer",
+   "comment_author_email": "spam@example.com",
+   "comment_author_url": "http://spam.example.com",
+   "comment_author_IP": "198.51.100.7",
+   "comment_content": "Test 04: cheap pills",
+   "comment_approved": "spam",
+   "comment_type": "comment",
+   "comment_parent": 0,
+   "user_id": 0,
+   "comment_karma": 0,
+   "comment_agent": "",
+   "comment_date": "2026-02-10 13:00:00",
+   "comment_date_gmt": "2026-02-10 13:00:00"
+  },
+  {
+   "comment_ID": 505,
+   "comment_post_ID": 401,
+   "comment_author": "Test 04 Pinger",
+   "comment_author_email": "",
+   "comment_author_url": "http://pinger.example.com",
+   "comment_author_IP": "",
+   "comment_content": "Test 04: a pingback",
+   "comment_approved": "1",
+   "comment_type": "pingback",
+   "comment_parent": 0,
+   "user_id": 0,
+   "comment_karma": 0,
+   "comment_agent": "",
+   "comment_date": "2026-02-10 14:00:00",
+   "comment_date_gmt": "2026-02-10 14:00:00"
+  },
+  {
+   "comment_ID": 506,
+   "comment_post_ID": 402,
+   "comment_author": "Test 04 Dee",
+   "comment_author_email": "dee@example.com",
+   "comment_author_url": "",
+   "comment_author_IP": "",
+   "comment_content": "Test 04: on a draft",
+   "comment_approved": "0",
+   "comment_type": "comment",
+   "comment_parent": 0,
+   "user_id": 0,
+   "comment_karma": 0,
+   "comment_agent": "",
+   "comment_date": "2026-02-10 15:00:00",
+   "comment_date_gmt": "2026-02-10 15:00:00"
+  },
+  {
+   "comment_ID": 507,
+   "comment_post_ID": 401,
+   "comment_author": "Test 04 Late spammer",
+   "comment_author_email": "late@example.com",
+   "comment_author_url": "",
+   "comment_author_IP": "198.51.100.8",
+   "comment_content": "Test 04: arrived after the page loaded",
+   "comment_approved": "spam",
+   "comment_type": "comment",
+   "comment_parent": 0,
+   "user_id": 0,
+   "comment_karma": 0,
+   "comment_agent": "",
+   "comment_date": "2026-03-01 11:00:00",
+   "comment_date_gmt": "2026-03-01 11:00:00"
+  }
+ ],
+ "commentmeta": [],
+ "option": [
+  {
+   "option_id": 1,
+   "option_name": "gmt_offset",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 2,
+   "option_name": "thread_comments",
+   "option_value": "1",
+   "autoload": "on"
+  },
+  {
+   "option_id": 3,
+   "option_name": "thread_comments_depth",
+   "option_value": "5",
+   "autoload": "on"
+  },
+  {
+   "option_id": 4,
+   "option_name": "show_on_front",
+   "option_value": "posts",
+   "autoload": "on"
+  },
+  {
+   "option_id": 5,
+   "option_name": "page_on_front",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 6,
+   "option_name": "page_for_posts",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 7,
+   "option_name": "wp_page_for_privacy_policy",
+   "option_value": "0",
+   "autoload": "on"
+  },
+  {
+   "option_id": 8,
+   "option_name": "sticky_posts",
+   "option_value": "a:0:{}",
+   "autoload": "on"
+  },
+  {
+   "option_id": 9,
+   "option_name": "home",
+   "option_value": "http://localhost:8080",
+   "autoload": "on"
+  },
+  {
+   "option_id": 10,
+   "option_name": "siteurl",
+   "option_value": "http://localhost:8080",
+   "autoload": "on"
+  },
+  {
+   "option_id": 11,
+   "option_name": "timezone_string",
+   "option_value": "",
+   "autoload": "on"
+  },
+  {
+   "option_id": 12,
+   "option_name": "default_comment_status",
+   "option_value": "open",
+   "autoload": "on"
+  },
+  {
+   "option_id": 13,
+   "option_name": "default_ping_status",
+   "option_value": "open",
+   "autoload": "on"
+  },
+  {
+   "option_id": 14,
+   "option_name": "permalink_structure",
+   "option_value": "",
+   "autoload": "on"
+  },
+  {
+   "option_id": 15,
+   "option_name": "default_category",
+   "option_value": "1",
+   "autoload": "on"
+  }
+ ]
+}

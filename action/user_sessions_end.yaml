@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# "Log Out Everywhere Else" (your Profile) and "Log Out Everywhere" (Edit User). Deletes the
+# person's WordPress session_tokens meta (so the reference WordPress signs them out too, as its
+# destroy_all does) and ends their sessions here. For yourself a fresh session replaces the
+# ended ones and its token comes back for the web app to keep: Vantage has no "end my other
+# sessions" step (FEEDBACK.md). Spec: agents/chunks/05-users/notes/sessions.md.
+kind: script
+label: Log out everywhere
+params:
+  id: { type: int, label: User }
+returns:
+  token: { type: string }
+  message: { type: string }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let id = parse_int(`${args.id}`);
+  if id != who.me && !wp::can(who.caps, "edit_users") { fail("Sorry, you are not allowed to edit this user."); }
+  let u = table("user").get(id);
+  if u == () { fail("Invalid user ID."); }
+  let meta = table("usermeta");
+  wp::delete_rows(meta.where("user_id", id).where("meta_key", "session_tokens"), meta);
+  if id == who.me && !who.desktop {
+    let fields = #{ user_login: session.user_login, display_name: session.display_name,
+                    role: session.role, caps: session.caps };
+    session.end_all(id);
+    let token = session.create(id, fields);
+    #{ token: token, message: "You are now logged out everywhere else." }
+  } else {
+    session.end_all(id);
+    #{ token: "", message: `${wp::text(u.display_name)} has been logged out.` }
+  }

@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Dashboard "At a Glance": one row, id 1 (wp_dashboard_right_now).
+datasource: wp
+title: At a Glance
+id_column: id
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: published_posts, type: int }
+  - { name: published_pages, type: int }
+  - { name: approved_comments, type: int }
+  - { name: moderated_comments, type: int }
+  - { name: blog_public, type: string }
+mysql:
+  rhai: |
+    sql::select()
+        .from("wp_options")
+        .expression(sql::expr("1").alias("id"))
+        .expression(sql::expr("CAST((SELECT COUNT(*) FROM wp_posts WHERE post_type = 'post' AND post_status = 'publish') AS SIGNED)").alias("published_posts"))
+        .expression(sql::expr("CAST((SELECT COUNT(*) FROM wp_posts WHERE post_type = 'page' AND post_status = 'publish') AS SIGNED)").alias("published_pages"))
+        .expression(sql::expr("CAST((SELECT COUNT(*) FROM wp_comments WHERE comment_approved = '1' AND comment_type <> 'note') AS SIGNED)").alias("approved_comments"))
+        .expression(sql::expr("CAST((SELECT COUNT(*) FROM wp_comments WHERE comment_approved = '0' AND comment_type <> 'note') AS SIGNED)").alias("moderated_comments"))
+        .expression(sql::expr("option_value").alias("blog_public"))
+        .where(sql::expr("option_name = 'blog_public'"))

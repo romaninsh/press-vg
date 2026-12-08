@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Delete a user (wp_delete_user), one per call. With content: `reassign` moves every post (all
+# types and statuses) and link to another user; `delete` sends posts and pages to the Trash
+# (still owned by the deleted id, as WordPress leaves them), deletes trashed ones, revisions,
+# templates and attachments for good, and the links. Comments keep their user_id. Then the
+# person's sessions, meta and row go. Spec: agents/chunks/05-users/notes/delete-users.md.
+kind: script
+label: Delete user
+params:
+  id: { type: int, label: User }
+  content: { type: string, label: "Content (delete, reassign)", required: false }
+  reassign_to: { type: int, label: Attribute all content to, required: false }
+returns:
+  reassigned: { type: int }
+  trashed: { type: int }
+  deleted: { type: int }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "delete_users") { fail("Sorry, you are not allowed to delete users."); }
+  let id = parse_int(`${args.id}`);
+  if id == who.me && !who.desktop { fail("You cannot delete the current user."); }
+  let users = table("user");
+  if users.get(id) == () { fail("Invalid user ID."); }
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock") };
+  let links = table("link");
+  let has_content = db.post.where("post_author", id).count() > 0 || links.where("link_owner", id).count() > 0;
+  let choice = wp::text(args.content);
+  if has_content && choice != "delete" && choice != "reassign" { fail("Please select an option."); }
+  let to = if args.reassign_to == () { 0 } else { parse_int(`${args.reassign_to}`) };
+  if has_content && choice == "reassign" && (to == 0 || to == id || users.get(to) == ()) {
+    fail("Users could not be deleted because no user was selected for content reassignment.");
+  }
+  // atomic: the content, the meta and the user go together; a half-run delete would leave
+  // posts owned by a user who still exists without meta, or a user whose posts moved.
+  // Sessions end after the commit (session.end_all can't run inside a transaction).
+  let r = atomic {
+  let reassigned = 0;
+  let trashed = 0;
+  let deleted = 0;
+  if has_content && choice == "reassign" {
+    for pid in db.post.where("post_author", id).ids() { db.post.patch(pid, #{ post_author: to }); reassigned += 1; }
+    for lid in links.where("link_owner", id).ids() { links.patch(lid, #{ link_owner: to }); }
+  } else if has_content {
+    let ctx = wp::post_ctx(db, who.me);
+    // deleted for good first (trashed posts and pages, revisions, templates, attachments)
+    for p in db.post.where("post_author", id).list() {
+      let pt = wp::text(p.post_type);
+      let gone = (["post", "page"].contains(pt) && p.post_status == "trash")
+                 || ["revision", "wp_template", "wp_template_part", "attachment"].contains(pt);
+      if gone && db.post.get(p.ID) != () && wp::delete_post_rows(db, p.ID) { deleted += 1; }
+    }
+    for p in db.post.where("post_author", id).list() {
+      if ["post", "page"].contains(wp::text(p.post_type)) && p.post_status != "trash" {
+        if wp::trash_post(db, p.ID, ctx) { trashed += 1; }
+      }
+    }
+    for lid in links.where("link_owner", id).ids() { links.delete(lid); }
+  }
+  wp::delete_rows(db.usermeta.where("user_id", id), db.usermeta);
+  users.delete(id);
+  #{ reassigned: reassigned, trashed: trashed, deleted: deleted }
+  };
+  // refused only while the desktop simulates someone (and in scenario tests): nothing to end
+  try { session.end_all(id); } catch (e) { if !`${e}`.contains("assumes a session") { throw e; } }
+  r

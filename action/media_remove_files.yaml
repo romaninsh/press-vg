@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Deletes files from data/uploads (WordPress's copy), by path under the uploads folder; missing
+# ones are skipped. Its own action so scenario tests can stub it. Spec: notes/storage.md, delete.md.
+kind: script
+label: Remove uploaded files
+params:
+  files: { type: string, label: "Paths, as a JSON array" }
+returns:
+  removed: { type: int }
+body: |
+  let r = table("upload_run").where("op", "remove").where("paths", args.files).list();
+  if r.len() == 0 { fail("The files could not be removed."); }
+  #{ removed: r[0].removed ?? 0 }

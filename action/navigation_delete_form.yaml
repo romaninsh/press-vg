@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for navigation_delete (Appearance toolbar "Delete Menu…"): pick the menu, confirm in red.
+kind: form
+dialog:
+  title: Delete Menu
+  description: "The menu is deleted permanently with its revisions. This can't be undone."
+  confirm_label: Delete Menu
+  cancel_label: Keep
+  confirm_style: danger
+form:
+  fields:
+    - name: id
+      type: int
+      label: Menu
+      widget: dropdown
+      option_value: ID
+      option_label: post_title
+      options: |
+        table("admin_navigation")

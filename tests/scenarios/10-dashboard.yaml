@@ -1,0 +1,88 @@
+# Chunk 10: dashboard preferences written to wp_usermeta exactly as WordPress writes them.
+# Spec: agents/chunks/10-dashboard/notes/welcome-panel.md, screen-options.md.
+fixtures: 10-dashboard
+vars:
+  demo_welcome: { vista: usermeta, where: { user_id: 1, meta_key: show_welcome_panel } }
+  tom_welcome:  { vista: usermeta, where: { user_id: 3, meta_key: show_welcome_panel } }
+  demo_hidden:  { vista: usermeta, where: { user_id: 1, meta_key: metaboxhidden_dashboard } }
+  demo_closed:  { vista: usermeta, where: { user_id: 1, meta_key: closedpostboxes_dashboard } }
+  demo_order:   { vista: usermeta, where: { user_id: 1, meta_key: meta-box-order_dashboard } }
+
+scenarios:
+  welcome:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: demo dismisses the Welcome panel
+        do: { action: welcome_panel_set, args: { visible: false } }
+        assert:
+          - demo_welcome.count() == 1
+          - demo_welcome.first().meta_value == "0"
+      - step: demo ticks Welcome in Screen Options again
+        do: { action: welcome_panel_set, args: { visible: true } }
+        assert:
+          - demo_welcome.count() == 1
+          - demo_welcome.first().meta_value == "1"
+      - step: Tom, an administrator with no stored value, turns it on and gets a new row
+        as: { app: admin, user_id: 3, user_login: tom, display_name: Tom Becker, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+        do: { action: welcome_panel_set, args: { visible: true } }
+        assert:
+          - tom_welcome.count() == 1
+          - tom_welcome.first().meta_value == "1"
+        what_if: [welcome-editor-refused]
+
+  welcome-editor-refused:
+    steps:
+      - step: An editor can't change the Welcome panel
+        as: { app: admin, user_id: 2, user_login: maria, display_name: Maria Lopez, role: editor, caps: ",moderate_comments,manage_categories,manage_links,upload_files,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages," }
+        do: { action: welcome_panel_set, args: { visible: true } }
+        fails: "Sorry, you are not allowed to do that."
+
+  hide:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: Hiding Activity keeps the Site Health choice made in WordPress
+        do: { action: dashboard_box_toggle, args: { box: dashboard_activity, hidden: true } }
+        assert:
+          - demo_hidden.count() == 1
+          - 'demo_hidden.first().meta_value == `a:2:{i:0;s:21:"dashboard_site_health";i:1;s:18:"dashboard_activity";}`'
+        what_if: [hide-unknown-box]
+      - step: Showing it again
+        do: { action: dashboard_box_toggle, args: { box: dashboard_activity, hidden: false } }
+        assert:
+          - 'demo_hidden.first().meta_value == `a:1:{i:0;s:21:"dashboard_site_health";}`'
+
+  hide-unknown-box:
+    steps:
+      - step: A box the dashboard doesn't have is refused
+        do: { action: dashboard_box_toggle, args: { box: dashboard_primary, hidden: true } }
+        fails: "Unknown box."
+
+  collapse:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: Collapsing Quick Draft writes the first closed list
+        do: { action: dashboard_box_collapse, args: { box: dashboard_quick_press, closed: true } }
+        assert:
+          - demo_closed.count() == 1
+          - 'demo_closed.first().meta_value == `a:1:{i:0;s:21:"dashboard_quick_press";}`'
+      - step: Expanding it leaves an empty list
+        do: { action: dashboard_box_collapse, args: { box: dashboard_quick_press, closed: false } }
+        assert:
+          - demo_closed.first().meta_value == "a:0:{}"
+
+  order:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: Moving Quick Draft to the top of the first column writes the whole order from the default
+        do: { action: dashboard_box_move, args: { box: dashboard_quick_press, column: normal, position: 0 } }
+        assert:
+          - demo_order.count() == 1
+          - 'demo_order.first().meta_value == `a:4:{s:6:"normal";s:82:"dashboard_quick_press,dashboard_site_health,dashboard_right_now,dashboard_activity";s:4:"side";s:17:"dashboard_primary";s:7:"column3";s:0:"";s:7:"column4";s:0:"";}`'
+      - step: Moving Activity into the third column keeps the others where they are
+        do: { action: dashboard_box_move, args: { box: dashboard_activity, column: column3, position: 0 } }
+        assert:
+          - 'demo_order.first().meta_value == `a:4:{s:6:"normal";s:63:"dashboard_quick_press,dashboard_site_health,dashboard_right_now";s:4:"side";s:17:"dashboard_primary";s:7:"column3";s:18:"dashboard_activity";s:7:"column4";s:0:"";}`'

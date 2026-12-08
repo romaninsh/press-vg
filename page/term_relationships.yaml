@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Term relationships
+body:
+  - kind: binder
+    name: term_relationships
+    observe: term_relationship
+    params:
+      columns:
+        object.post_title: { label: Post, pin: true }
+        term_taxonomy.taxonomy:
+          label: Taxonomy
+          color: { blue: [category], cyan: [post_tag], magenta: [nav_menu], yellow: ["wp_*"], muted: [post_format, link_category] }
+        term_taxonomy_id: { label: "Term taxonomy #" }
+        term_order: { label: Order }
+      default_sort: { column: object_id, direction: desc }

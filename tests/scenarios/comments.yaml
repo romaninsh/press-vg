@@ -1,0 +1,284 @@
+# Chunk 04 Comments: moderation, comment_count, trash/spam meta, replies, edits, post-trashed.
+# Specs: agents/chunks/04-comments/notes/*.md.
+#
+# Actions (ids are comma-separated text, as chunk 01's post actions):
+#   comment_approve / comment_unapprove / comment_spam / comment_unspam /
+#   comment_trash / comment_restore / comment_delete   { ids }
+#   comment_empty      { status: spam|trash, before_gmt: "YYYY-MM-DD HH:MM:SS" }
+#   comment_reply      { post_id, parent_id, content, approve_parent }
+#   comment_quick_edit { id, content, author, email, url }
+#   comment_save       { id, author, email, url, content, status, comment_date?, comment_parent? }
+#   post_trash / post_restore { ids }   (chunk 01's, extended with post-trashed comments)
+# Clock 2026-03-01T10:00:00Z = unix 1772359200 (_wp_trash_meta_time).
+fixtures: comments
+vars:
+  post:     { record: post, id: 401 }
+  draft:    { record: post, id: 402 }
+  ann:      { record: comment, id: 501 }
+  bob:      { record: comment, id: 502 }
+  cy:       { record: comment, id: 503 }
+  spammer:  { record: comment, id: 504 }
+  pinger:   { record: comment, id: 505 }
+  late:     { record: comment, id: 507 }
+  ann_meta: { vista: commentmeta, where: { comment_id: 501 } }
+  bob_meta: { vista: commentmeta, where: { comment_id: 502 } }
+  cy_meta:  { vista: commentmeta, where: { comment_id: 503 } }
+  post_meta: { vista: postmeta, where: { post_id: 401 } }
+
+scenarios:
+  moderate:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-03-01T10:00:00Z
+    steps:
+      - step: The moderator approves Bob's pending comment
+        do: { action: comment_approve, args: { ids: "502" } }
+        assert:
+          - bob.comment_approved == "1"
+          - post.comment_count == 4
+          - bob_meta.count() == 0
+      - step: The moderator unapproves it again
+        do: { action: comment_unapprove, args: { ids: "502" } }
+        assert:
+          - bob.comment_approved == "0"
+          - post.comment_count == 3
+      - step: The moderator marks Ann's approved comment as spam; Cy's reply stays under it
+        do: { action: comment_spam, args: { ids: "501" } }
+        assert:
+          - ann.comment_approved == "spam"
+          - ann_meta.where("meta_key", "_wp_trash_meta_status").first().meta_value == "1"
+          - ann_meta.where("meta_key", "_wp_trash_meta_time").first().meta_value == "1772359200"
+          - ann_meta.count() == 2
+          - cy.comment_parent == 501
+          - post.comment_count == 2
+        what_if: [spam-from-trash]
+      - step: The moderator says Not Spam; Ann's comment is approved again and the meta goes
+        do: { action: comment_unspam, args: { ids: "501" } }
+        assert:
+          - ann.comment_approved == "1"
+          - ann_meta.count() == 0
+          - post.comment_count == 3
+      - step: The moderator moves Bob's pending comment to the Trash
+        do: { action: comment_trash, args: { ids: "502" } }
+        assert:
+          - bob.comment_approved == "trash"
+          - bob_meta.where("meta_key", "_wp_trash_meta_status").first().meta_value == "0"
+          - post.comment_count == 3
+      - step: The moderator restores it; it is pending again
+        do: { action: comment_restore, args: { ids: "502" } }
+        assert:
+          - bob.comment_approved == "0"
+          - bob_meta.count() == 0
+      - step: The moderator moves Ann's comment to the Trash
+        do: { action: comment_trash, args: { ids: "501" } }
+        assert:
+          - ann.comment_approved == "trash"
+          - post.comment_count == 2
+      - step: The moderator deletes it permanently; Cy's reply moves up a level
+        do: { action: comment_delete, args: { ids: "501" } }
+        assert:
+          - ann == ()
+          - ann_meta.count() == 0
+          - cy.comment_parent == 0
+          - post.comment_count == 2
+        what_if: [delete-not-in-trash]
+
+  spam-from-trash:
+    steps:
+      - step: Ann's comment goes to the Trash first
+        do: { action: comment_trash, args: { ids: "501" } }
+        assert:
+          - ann_meta.where("meta_key", "_wp_trash_meta_status").first().meta_value == "1"
+      - step: Marked as spam from the Trash, the remembered status becomes "trash"
+        do: { action: comment_spam, args: { ids: "501" } }
+        assert:
+          - ann.comment_approved == "spam"
+          - ann_meta.where("meta_key", "_wp_trash_meta_status").first().meta_value == "trash"
+          - ann_meta.count() == 2
+      - step: Not Spam sends it back to the Trash, not to Approved
+        do: { action: comment_unspam, args: { ids: "501" } }
+        assert:
+          - ann.comment_approved == "trash"
+          - ann_meta.count() == 0
+          - post.comment_count == 2
+
+  delete-not-in-trash:
+    steps:
+      - step: Delete Permanently on an approved comment moves it to the Trash instead
+        do: { action: comment_delete, args: { ids: "503" } }
+        assert:
+          - cy != ()
+          - cy.comment_approved == "trash"
+          - cy_meta.where("meta_key", "_wp_trash_meta_status").first().meta_value == "1"
+          - post.comment_count == 1
+
+  empty-spam:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-03-01T10:00:00Z
+    steps:
+      - step: Empty Spam deletes the spam submitted before the list was loaded
+        do: { action: comment_empty, args: { status: spam, before_gmt: "2026-03-01 10:00:00" } }
+        assert:
+          - spammer == ()
+          - late != ()
+          - late.comment_approved == "spam"
+          - result.done == 1
+          - post.comment_count == 3
+        what_if: [empty-approved-refused]
+
+  empty-approved-refused:
+    steps:
+      - step: Only Spam or Trash can be emptied
+        do: { action: comment_empty, args: { status: "1", before_gmt: "2026-03-01 10:00:00" } }
+        fails: "Only Spam or Trash can be emptied"
+
+  reply:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-03-01T10:00:00Z
+    steps:
+      - step: The moderator uses Approve and Reply on Bob's pending comment
+        do: { action: comment_reply, args: { post_id: 401, parent_id: 502, content: "Thanks Bob, fixed.", approve_parent: true } }
+        assert:
+          - bob.comment_approved == "1"
+          - result.parent_approved == true
+          - table("comment").get(result.comment_id).comment_approved == "1"
+          - table("comment").get(result.comment_id).comment_parent == 502
+          - table("comment").get(result.comment_id).user_id == 1
+          - table("comment").get(result.comment_id).comment_author == "demo"
+          - table("comment").get(result.comment_id).comment_author_email == "demo@example.com"
+          - table("comment").get(result.comment_id).comment_author_url == "http://localhost:8080"
+          - table("comment").get(result.comment_id).comment_type == "comment"
+          - post.comment_count == 5
+        what_if: [reply-on-draft, reply-empty, reply-duplicate, reply-to-spam]
+
+  reply-on-draft:
+    steps:
+      - step: Replying to a comment on a draft is refused
+        do: { action: comment_reply, args: { post_id: 402, parent_id: 506, content: "Hello", approve_parent: false } }
+        fails: "You cannot reply to a comment on a draft post."
+
+  reply-empty:
+    steps:
+      - step: An empty reply is refused
+        do: { action: comment_reply, args: { post_id: 401, parent_id: 501, content: "   ", approve_parent: false } }
+        fails: "Please type your comment text."
+
+  reply-duplicate:
+    steps:
+      - step: The moderator replies to Ann
+        do: { action: comment_reply, args: { post_id: 401, parent_id: 501, content: "Same words", approve_parent: false } }
+        assert:
+          - post.comment_count == 4
+      - step: The same reply again is refused
+        do: { action: comment_reply, args: { post_id: 401, parent_id: 501, content: "Same words", approve_parent: false } }
+        fails: "Duplicate comment detected"
+
+  reply-to-spam:
+    steps:
+      - step: A reply to a spam comment becomes a top-level comment
+        do: { action: comment_reply, args: { post_id: 401, parent_id: 504, content: "Not this one", approve_parent: true } }
+        assert:
+          - table("comment").get(result.comment_id).comment_parent == 0
+          - spammer.comment_approved == "spam"
+          - post.comment_count == 4
+
+  edit:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-03-01T10:00:00Z
+    steps:
+      - step: Quick Edit corrects Cy's text and details; the date stays
+        do: { action: comment_quick_edit, args: { id: 503, content: "Test 04: reply to Ann (edited)", author: "Test 04 Cy Edited", email: "cy@example.com", url: "https://cy.example.com" } }
+        assert:
+          - 'cy.comment_content == "Test 04: reply to Ann (edited)"'
+          - cy.comment_author == "Test 04 Cy Edited"
+          - cy.comment_author_email == "cy@example.com"
+          - cy.comment_author_url == "https://cy.example.com"
+          - cy.comment_date_gmt == "2026-02-10 12:00:00"
+          - cy.comment_approved == "1"
+        what_if: [quick-edit-empty]
+      - step: The Edit Comment screen approves Bob's comment and moves its date
+        do: { action: comment_save, args: { id: 502, author: "Test 04 Bob", email: "bob@example.com", url: "", content: "Test 04: pending one", status: "1", comment_date: "2026-02-20 08:30:00", comment_parent: 0 } }
+        assert:
+          - bob.comment_approved == "1"
+          - bob.comment_date_gmt == "2026-02-20 08:30:00"
+          - bob_meta.count() == 0
+          - post.comment_count == 4
+        what_if: [parent-self, parent-own-reply, parent-not-approved, edit-trashed-comment, spam-from-edit-screen]
+
+  quick-edit-empty:
+    steps:
+      - step: Quick Edit with no text is refused
+        do: { action: comment_quick_edit, args: { id: 503, content: "", author: "Test 04 Cy", email: "", url: "" } }
+        fails: "Please type your comment text."
+
+  parent-self:
+    steps:
+      - step: A comment can't reply to itself
+        do: { action: comment_save, args: { id: 501, author: "Test 04 Ann", email: "ann@example.com", url: "", content: "Test 04: approved one", status: "1", comment_parent: 501 } }
+        fails: "A comment cannot be a reply to itself."
+
+  parent-own-reply:
+    steps:
+      - step: Ann's comment can't move under Cy's reply to it
+        do: { action: comment_save, args: { id: 501, author: "Test 04 Ann", email: "ann@example.com", url: "", content: "Test 04: approved one", status: "1", comment_parent: 503 } }
+        fails: "A comment cannot be a reply to one of its own replies."
+
+  parent-not-approved:
+    steps:
+      - step: An approved comment can't move under a pending one
+        do: { action: comment_save, args: { id: 503, author: "Test 04 Cy", email: "", url: "", content: "Test 04: reply to Ann", status: "1", comment_parent: 502 } }
+        fails: "Invalid parent comment."
+
+  edit-trashed-comment:
+    steps:
+      - step: A comment in the Trash can't be edited
+        before: |
+          set("comment", 505, #{ comment_approved: "trash" });
+        do: { action: comment_save, args: { id: 505, author: "Test 04 Pinger", email: "", url: "http://pinger.example.com", content: "Test 04: a pingback", status: "1" } }
+        fails: "This comment is in the Trash"
+
+  spam-from-edit-screen:
+    steps:
+      - step: Spam chosen on the Edit Comment screen writes no trash meta
+        do: { action: comment_save, args: { id: 501, author: "Test 04 Ann", email: "ann@example.com", url: "", content: "Test 04: approved one", status: "spam" } }
+        assert:
+          - ann.comment_approved == "spam"
+          - ann_meta.count() == 0
+          - post.comment_count == 2
+
+  post-trashed:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-03-01T10:00:00Z
+    steps:
+      - step: The editor trashes the post; every comment becomes post-trashed and the count stays
+        do: { action: post_trash, args: { ids: "401" } }
+        assert:
+          - post.post_status == "trash"
+          - ann.comment_approved == "post-trashed"
+          - bob.comment_approved == "post-trashed"
+          - spammer.comment_approved == "post-trashed"
+          - pinger.comment_approved == "post-trashed"
+          - 'post_meta.where("meta_key", "_wp_trash_meta_comments_status").first().meta_value == "a:6:{i:501;s:1:\"1\";i:502;s:1:\"0\";i:503;s:1:\"1\";i:504;s:4:\"spam\";i:505;s:1:\"1\";i:507;s:4:\"spam\";}"'
+          - post.comment_count == 3
+        what_if: [guard-trashed-post]
+      - step: The editor restores the post; each comment gets its status back
+        do: { action: post_restore, args: { ids: "401" } }
+        assert:
+          - post.post_status == "draft"
+          - ann.comment_approved == "1"
+          - bob.comment_approved == "0"
+          - cy.comment_approved == "1"
+          - spammer.comment_approved == "spam"
+          - pinger.comment_approved == "1"
+          - late.comment_approved == "spam"
+          - post_meta.where("meta_key", "_wp_trash_meta_comments_status").count() == 0
+          - post.comment_count == 3
+
+  guard-trashed-post:
+    steps:
+      - step: The editor trashes the post
+        do: { action: post_trash, args: { ids: "401" } }
+        assert:
+          - bob.comment_approved == "post-trashed"
+      - step: Approving a comment of the trashed post is refused
+        do: { action: comment_approve, args: { ids: "502" } }
+        fails: "the associated post is in the Trash"

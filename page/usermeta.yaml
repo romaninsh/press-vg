@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: User meta
+body:
+  - kind: binder
+    name: usermeta
+    observe: usermeta
+    params:
+      columns:
+        umeta_id: { label: "#", width: 60 }
+        user.user_login: { label: Username }
+        meta_key: { label: Key, pin: true }
+        meta_value: { label: Value, width: 400 }
+      default_sort: { column: umeta_id, direction: asc }
+      toolbar:
+        - label: Screen Options…
+          action: |
+            let f = actions.screen_options_form();
+            actions.screen_options_save(f);
+            let s = actions.screen_options_get(#{ screen: f.screen });
+            toast(`${f.screen}: ${s.per_page} per page, hidden: ${s.hidden}`, "success");
+        # chunk 10: the Dashboard's preferences (for user 1 on the desktop); dialogs ask for the params
+        - label: Dashboard preferences
+          action: |
+            let p = actions.dashboard_prefs_get();
+            toast(`hidden: ${p.hidden} | closed: ${p.closed} | normal: ${p.normal} | side: ${p.side} | welcome: ${p.welcome}`, "info");
+        - dashboard_box_toggle
+        - dashboard_box_collapse
+        - dashboard_box_move
+        - welcome_panel_set

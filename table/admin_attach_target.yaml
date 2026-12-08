@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# "Attach to existing content" (Media Library list): posts and pages, not in the Trash and not
+# auto-drafts, newest first, searched by title (wp_ajax_find_posts). Read-only.
+# Spec: agents/chunks/03-media/notes/library.md.
+datasource: wp
+title: Attach target
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: post_title, label: Title, type: string, flags: [title] }
+  - { name: post_type, label: Type, type: string }
+  - { name: post_status, label: Status, type: string }
+  - { name: post_date, label: Date, type: string }
+  - { name: haystack, type: string }
+# Same rule as the lists: no edit_posts, nothing to attach to.
+invariants:
+  ID:
+    script: |
+      let c = session.caps ?? "";
+      if !c.contains(",*,") && !c.contains(",edit_posts,") { table.where("ID", 0); }
+mysql:
+  rhai: |
+    sql::select()
+        .from("wp_posts")
+        .field("ID")
+        .field("post_title")
+        .field("post_type")
+        .field("post_status")
+        .expression(sql::expr("DATE_FORMAT(post_date, '%Y-%m-%d %H:%i:%s')").alias("post_date"))
+        .expression(sql::expr("CONCAT_WS(' ', post_title, post_name)").alias("haystack"))
+        .where(sql::expr("post_type IN ('post', 'page') AND post_status NOT IN ('trash', 'auto-draft', 'inherit')"))

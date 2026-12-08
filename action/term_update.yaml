@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Edit a category or tag (wp_update_term): the edit screen sends every field, Quick Edit name
+# and slug; a param left out keeps the stored value. parent_id is a term_taxonomy id (0 = none).
+# Spec: notes/terms.md.
+kind: script
+label: Update term
+atomic: true
+params:
+  id: { type: int, label: Term }
+  name: { type: string, label: Name, required: false }
+  slug: { type: string, label: Slug, required: false }
+  parent_id: { type: int, label: Parent, required: false }
+  description: { type: string, label: Description, required: false }
+returns:
+  id: { type: int }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "manage_categories") { fail("Sorry, you are not allowed to manage terms in this taxonomy."); }
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock") };
+  let id = parse_int(`${args.id}`);
+  let t = db.tax.get(id);
+  if t == () || (t.taxonomy != "category" && t.taxonomy != "post_tag") { fail("Term does not exist."); }
+  let term = db.term.get(t.term_id);
+  let name = if args.name != () { wp::strip_tags(args.name) } else { wp::text(term.name) };
+  name.trim();
+  if name == "" { fail("A name is required for this term."); }
+  let parent = t.parent;
+  if t.taxonomy == "category" && args.parent_id != () {
+    let pid = parse_int(`${args.parent_id}`);
+    if pid == 0 { parent = 0; }
+    else {
+      let pt = db.tax.get(pid);
+      if pt == () || pt.taxonomy != t.taxonomy { fail("Parent term does not exist."); }
+      parent = if pt.term_id == t.term_id { 0 } else { pt.term_id };
+      if parent != 0 && wp::term_is_descendant(db, t.taxonomy, parent, t.term_id) {
+        fail("A category can't be moved under one of its own sub-categories.");
+      }
+    }
+  }
+  let slug = wp::text(term.slug);
+  if args.slug != () {
+    let wanted = wp::slugify(if args.slug == "" { name } else { args.slug });
+    if args.slug == "" || parent != t.parent {
+      slug = wp::unique_term_slug(db, wanted, t.taxonomy, parent, t.term_id);
+    } else {
+      if wp::term_slug_taken(db, wanted, t.taxonomy, t.term_id) { fail(`The slug “${wanted}” is already in use by another term.`); }
+      slug = wanted;
+    }
+  }
+  db.term.patch(t.term_id, #{ name: name, slug: slug });
+  let tp = #{ parent: parent };
+  if args.description != () { tp.description = args.description; }
+  db.tax.patch(id, tp);
+  #{ id: id }

@@ -1,0 +1,936 @@
+{
+ "admin_identity": [
+  {
+   "ID": 1,
+   "user_login": "demo",
+   "user_email": "demo@example.com",
+   "display_name": "demo",
+   "user_status": 0
+  },
+  {
+   "ID": 2,
+   "user_login": "maria",
+   "user_email": "maria@example.com",
+   "display_name": "Maria Lopez",
+   "user_status": 0
+  },
+  {
+   "ID": 3,
+   "user_login": "tom",
+   "user_email": "tom@example.com",
+   "display_name": "Tom Becker",
+   "user_status": 0
+  },
+  {
+   "ID": 4,
+   "user_login": "aisha",
+   "user_email": "aisha@example.com",
+   "display_name": "Aisha Khan",
+   "user_status": 0
+  },
+  {
+   "ID": 5,
+   "user_login": "leo",
+   "user_email": "leo@example.com",
+   "display_name": "Leo Novak",
+   "user_status": 0
+  },
+  {
+   "ID": 6,
+   "user_login": "sam",
+   "user_email": "sam@example.com",
+   "display_name": "Sam Reader",
+   "user_status": 0
+  }
+ ],
+ "user": [
+  {
+   "ID": 1,
+   "user_login": "demo",
+   "user_nicename": "demo",
+   "user_email": "demo@example.com",
+   "user_url": "http://localhost:8080",
+   "user_registered": "2026-12-08 02:27:42",
+   "user_activation_key": "",
+   "user_status": 0,
+   "display_name": "demo"
+  },
+  {
+   "ID": 2,
+   "user_login": "maria",
+   "user_nicename": "maria",
+   "user_email": "maria@example.com",
+   "user_url": "",
+   "user_registered": "2026-12-08 02:37:02",
+   "user_activation_key": "",
+   "user_status": 0,
+   "display_name": "Maria Lopez"
+  },
+  {
+   "ID": 3,
+   "user_login": "tom",
+   "user_nicename": "tom",
+   "user_email": "tom@example.com",
+   "user_url": "",
+   "user_registered": "2026-12-08 02:37:02",
+   "user_activation_key": "",
+   "user_status": 0,
+   "display_name": "Tom Becker"
+  },
+  {
+   "ID": 4,
+   "user_login": "aisha",
+   "user_nicename": "aisha",
+   "user_email": "aisha@example.com",
+   "user_url": "",
+   "user_registered": "2026-12-08 02:37:03",
+   "user_activation_key": "",
+   "user_status": 0,
+   "display_name": "Aisha Khan"
+  },
+  {
+   "ID": 5,
+   "user_login": "leo",
+   "user_nicename": "leo",
+   "user_email": "leo@example.com",
+   "user_url": "",
+   "user_registered": "2026-12-08 02:37:03",
+   "user_activation_key": "",
+   "user_status": 0,
+   "display_name": "Leo Novak"
+  },
+  {
+   "ID": 6,
+   "user_login": "sam",
+   "user_nicename": "sam",
+   "user_email": "sam@example.com",
+   "user_url": "",
+   "user_registered": "2026-12-08 02:37:03",
+   "user_activation_key": "",
+   "user_status": 0,
+   "display_name": "Sam Reader"
+  }
+ ],
+ "usermeta": [
+  {
+   "umeta_id": 1,
+   "user_id": 1,
+   "meta_key": "nickname",
+   "meta_value": "demo"
+  },
+  {
+   "umeta_id": 2,
+   "user_id": 1,
+   "meta_key": "first_name",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 3,
+   "user_id": 1,
+   "meta_key": "last_name",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 4,
+   "user_id": 1,
+   "meta_key": "description",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 5,
+   "user_id": 1,
+   "meta_key": "rich_editing",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 6,
+   "user_id": 1,
+   "meta_key": "syntax_highlighting",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 7,
+   "user_id": 1,
+   "meta_key": "infinite_scrolling",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 8,
+   "user_id": 1,
+   "meta_key": "comment_shortcuts",
+   "meta_value": "false"
+  },
+  {
+   "umeta_id": 9,
+   "user_id": 1,
+   "meta_key": "admin_color",
+   "meta_value": "modern"
+  },
+  {
+   "umeta_id": 10,
+   "user_id": 1,
+   "meta_key": "use_ssl",
+   "meta_value": "0"
+  },
+  {
+   "umeta_id": 11,
+   "user_id": 1,
+   "meta_key": "show_admin_bar_front",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 12,
+   "user_id": 1,
+   "meta_key": "locale",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 13,
+   "user_id": 1,
+   "meta_key": "wp_capabilities",
+   "meta_value": "a:1:{s:13:\"administrator\";b:1;}"
+  },
+  {
+   "umeta_id": 14,
+   "user_id": 1,
+   "meta_key": "wp_user_level",
+   "meta_value": "10"
+  },
+  {
+   "umeta_id": 15,
+   "user_id": 1,
+   "meta_key": "dismissed_wp_pointers",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 21,
+   "user_id": 2,
+   "meta_key": "nickname",
+   "meta_value": "maria"
+  },
+  {
+   "umeta_id": 22,
+   "user_id": 2,
+   "meta_key": "first_name",
+   "meta_value": "Maria"
+  },
+  {
+   "umeta_id": 23,
+   "user_id": 2,
+   "meta_key": "last_name",
+   "meta_value": "Lopez"
+  },
+  {
+   "umeta_id": 24,
+   "user_id": 2,
+   "meta_key": "description",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 25,
+   "user_id": 2,
+   "meta_key": "rich_editing",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 26,
+   "user_id": 2,
+   "meta_key": "syntax_highlighting",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 27,
+   "user_id": 2,
+   "meta_key": "infinite_scrolling",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 28,
+   "user_id": 2,
+   "meta_key": "comment_shortcuts",
+   "meta_value": "false"
+  },
+  {
+   "umeta_id": 29,
+   "user_id": 2,
+   "meta_key": "admin_color",
+   "meta_value": "modern"
+  },
+  {
+   "umeta_id": 30,
+   "user_id": 2,
+   "meta_key": "use_ssl",
+   "meta_value": "0"
+  },
+  {
+   "umeta_id": 31,
+   "user_id": 2,
+   "meta_key": "show_admin_bar_front",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 32,
+   "user_id": 2,
+   "meta_key": "locale",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 33,
+   "user_id": 2,
+   "meta_key": "wp_capabilities",
+   "meta_value": "a:1:{s:6:\"editor\";b:1;}"
+  },
+  {
+   "umeta_id": 34,
+   "user_id": 2,
+   "meta_key": "wp_user_level",
+   "meta_value": "7"
+  },
+  {
+   "umeta_id": 35,
+   "user_id": 3,
+   "meta_key": "nickname",
+   "meta_value": "tom"
+  },
+  {
+   "umeta_id": 36,
+   "user_id": 3,
+   "meta_key": "first_name",
+   "meta_value": "Tom"
+  },
+  {
+   "umeta_id": 37,
+   "user_id": 3,
+   "meta_key": "last_name",
+   "meta_value": "Becker"
+  },
+  {
+   "umeta_id": 38,
+   "user_id": 3,
+   "meta_key": "description",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 39,
+   "user_id": 3,
+   "meta_key": "rich_editing",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 40,
+   "user_id": 3,
+   "meta_key": "syntax_highlighting",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 41,
+   "user_id": 3,
+   "meta_key": "infinite_scrolling",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 42,
+   "user_id": 3,
+   "meta_key": "comment_shortcuts",
+   "meta_value": "false"
+  },
+  {
+   "umeta_id": 43,
+   "user_id": 3,
+   "meta_key": "admin_color",
+   "meta_value": "modern"
+  },
+  {
+   "umeta_id": 44,
+   "user_id": 3,
+   "meta_key": "use_ssl",
+   "meta_value": "0"
+  },
+  {
+   "umeta_id": 45,
+   "user_id": 3,
+   "meta_key": "show_admin_bar_front",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 46,
+   "user_id": 3,
+   "meta_key": "locale",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 47,
+   "user_id": 3,
+   "meta_key": "wp_capabilities",
+   "meta_value": "a:1:{s:6:\"author\";b:1;}"
+  },
+  {
+   "umeta_id": 48,
+   "user_id": 3,
+   "meta_key": "wp_user_level",
+   "meta_value": "2"
+  },
+  {
+   "umeta_id": 49,
+   "user_id": 4,
+   "meta_key": "nickname",
+   "meta_value": "aisha"
+  },
+  {
+   "umeta_id": 50,
+   "user_id": 4,
+   "meta_key": "first_name",
+   "meta_value": "Aisha"
+  },
+  {
+   "umeta_id": 51,
+   "user_id": 4,
+   "meta_key": "last_name",
+   "meta_value": "Khan"
+  },
+  {
+   "umeta_id": 52,
+   "user_id": 4,
+   "meta_key": "description",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 53,
+   "user_id": 4,
+   "meta_key": "rich_editing",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 54,
+   "user_id": 4,
+   "meta_key": "syntax_highlighting",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 55,
+   "user_id": 4,
+   "meta_key": "infinite_scrolling",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 56,
+   "user_id": 4,
+   "meta_key": "comment_shortcuts",
+   "meta_value": "false"
+  },
+  {
+   "umeta_id": 57,
+   "user_id": 4,
+   "meta_key": "admin_color",
+   "meta_value": "modern"
+  },
+  {
+   "umeta_id": 58,
+   "user_id": 4,
+   "meta_key": "use_ssl",
+   "meta_value": "0"
+  },
+  {
+   "umeta_id": 59,
+   "user_id": 4,
+   "meta_key": "show_admin_bar_front",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 60,
+   "user_id": 4,
+   "meta_key": "locale",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 61,
+   "user_id": 4,
+   "meta_key": "wp_capabilities",
+   "meta_value": "a:1:{s:6:\"author\";b:1;}"
+  },
+  {
+   "umeta_id": 62,
+   "user_id": 4,
+   "meta_key": "wp_user_level",
+   "meta_value": "2"
+  },
+  {
+   "umeta_id": 63,
+   "user_id": 5,
+   "meta_key": "nickname",
+   "meta_value": "leo"
+  },
+  {
+   "umeta_id": 64,
+   "user_id": 5,
+   "meta_key": "first_name",
+   "meta_value": "Leo"
+  },
+  {
+   "umeta_id": 65,
+   "user_id": 5,
+   "meta_key": "last_name",
+   "meta_value": "Novak"
+  },
+  {
+   "umeta_id": 66,
+   "user_id": 5,
+   "meta_key": "description",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 67,
+   "user_id": 5,
+   "meta_key": "rich_editing",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 68,
+   "user_id": 5,
+   "meta_key": "syntax_highlighting",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 69,
+   "user_id": 5,
+   "meta_key": "infinite_scrolling",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 70,
+   "user_id": 5,
+   "meta_key": "comment_shortcuts",
+   "meta_value": "false"
+  },
+  {
+   "umeta_id": 71,
+   "user_id": 5,
+   "meta_key": "admin_color",
+   "meta_value": "modern"
+  },
+  {
+   "umeta_id": 72,
+   "user_id": 5,
+   "meta_key": "use_ssl",
+   "meta_value": "0"
+  },
+  {
+   "umeta_id": 73,
+   "user_id": 5,
+   "meta_key": "show_admin_bar_front",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 74,
+   "user_id": 5,
+   "meta_key": "locale",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 75,
+   "user_id": 5,
+   "meta_key": "wp_capabilities",
+   "meta_value": "a:1:{s:11:\"contributor\";b:1;}"
+  },
+  {
+   "umeta_id": 76,
+   "user_id": 5,
+   "meta_key": "wp_user_level",
+   "meta_value": "1"
+  },
+  {
+   "umeta_id": 77,
+   "user_id": 6,
+   "meta_key": "nickname",
+   "meta_value": "sam"
+  },
+  {
+   "umeta_id": 78,
+   "user_id": 6,
+   "meta_key": "first_name",
+   "meta_value": "Sam"
+  },
+  {
+   "umeta_id": 79,
+   "user_id": 6,
+   "meta_key": "last_name",
+   "meta_value": "Reader"
+  },
+  {
+   "umeta_id": 80,
+   "user_id": 6,
+   "meta_key": "description",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 81,
+   "user_id": 6,
+   "meta_key": "rich_editing",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 82,
+   "user_id": 6,
+   "meta_key": "syntax_highlighting",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 83,
+   "user_id": 6,
+   "meta_key": "infinite_scrolling",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 84,
+   "user_id": 6,
+   "meta_key": "comment_shortcuts",
+   "meta_value": "false"
+  },
+  {
+   "umeta_id": 85,
+   "user_id": 6,
+   "meta_key": "admin_color",
+   "meta_value": "modern"
+  },
+  {
+   "umeta_id": 86,
+   "user_id": 6,
+   "meta_key": "use_ssl",
+   "meta_value": "0"
+  },
+  {
+   "umeta_id": 87,
+   "user_id": 6,
+   "meta_key": "show_admin_bar_front",
+   "meta_value": "true"
+  },
+  {
+   "umeta_id": 88,
+   "user_id": 6,
+   "meta_key": "locale",
+   "meta_value": ""
+  },
+  {
+   "umeta_id": 89,
+   "user_id": 6,
+   "meta_key": "wp_capabilities",
+   "meta_value": "a:1:{s:10:\"subscriber\";b:1;}"
+  },
+  {
+   "umeta_id": 90,
+   "user_id": 6,
+   "meta_key": "wp_user_level",
+   "meta_value": "0"
+  },
+  {
+   "umeta_id": 9001,
+   "user_id": 3,
+   "meta_key": "session_tokens",
+   "meta_value": "a:0:{}"
+  }
+ ],
+ "post": [
+  {
+   "ID": 10,
+   "post_author": 3,
+   "post_type": "post",
+   "post_status": "publish",
+   "post_name": "a-weekend-in-lisbon",
+   "post_title": "A weekend in Lisbon",
+   "post_date": "2026-12-06 02:37:03",
+   "post_date_gmt": "2026-12-06 02:37:03",
+   "post_modified": "2026-12-08 02:48:07",
+   "post_modified_gmt": "2026-12-08 02:48:07",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "open",
+   "ping_status": "open",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 4,
+   "guid": "http://localhost:8080/?p=10"
+  },
+  {
+   "ID": 14,
+   "post_author": 3,
+   "post_type": "post",
+   "post_status": "publish",
+   "post_name": "five-museums-worth-the-queue",
+   "post_title": "Five museums worth the queue",
+   "post_date": "2026-11-25 22:38:59",
+   "post_date_gmt": "2026-11-25 22:38:59",
+   "post_modified": "2026-12-08 02:48:07",
+   "post_modified_gmt": "2026-12-08 02:48:07",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "open",
+   "ping_status": "open",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 4,
+   "guid": "http://localhost:8080/?p=14"
+  },
+  {
+   "ID": 18,
+   "post_author": 3,
+   "post_type": "post",
+   "post_status": "publish",
+   "post_name": "night-trains-across-europe",
+   "post_title": "Night trains across Europe",
+   "post_date": "2026-11-06 18:40:55",
+   "post_date_gmt": "2026-11-06 18:40:55",
+   "post_modified": "2026-11-06 18:40:55",
+   "post_modified_gmt": "2026-11-06 18:40:55",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "open",
+   "ping_status": "open",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 4,
+   "guid": "http://localhost:8080/?p=18"
+  },
+  {
+   "ID": 19,
+   "post_author": 5,
+   "post_type": "post",
+   "post_status": "publish",
+   "post_name": "a-short-history-of-the-bicycle",
+   "post_title": "A short history of the bicycle",
+   "post_date": "2026-10-30 17:41:24",
+   "post_date_gmt": "2026-10-30 17:41:24",
+   "post_modified": "2026-10-30 17:41:24",
+   "post_modified_gmt": "2026-10-30 17:41:24",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "open",
+   "ping_status": "open",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 1,
+   "guid": "http://localhost:8080/?p=19"
+  },
+  {
+   "ID": 21,
+   "post_author": 3,
+   "post_type": "post",
+   "post_status": "publish",
+   "post_name": "street-food-in-porto",
+   "post_title": "Street food in Porto",
+   "post_date": "2026-10-17 01:42:22",
+   "post_date_gmt": "2026-10-17 01:42:22",
+   "post_modified": "2026-10-17 01:42:22",
+   "post_modified_gmt": "2026-10-17 01:42:22",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "open",
+   "ping_status": "open",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 0,
+   "guid": "http://localhost:8080/?p=21"
+  },
+  {
+   "ID": 29,
+   "post_author": 5,
+   "post_type": "post",
+   "post_status": "pending",
+   "post_name": "",
+   "post_title": "My first post (needs review)",
+   "post_date": "2026-12-06 17:46:14",
+   "post_date_gmt": "2026-12-06 17:46:14",
+   "post_modified": "2026-12-06 17:46:14",
+   "post_modified_gmt": "2026-12-06 17:46:14",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "open",
+   "ping_status": "open",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 0,
+   "guid": "http://localhost:8080/?p=29"
+  },
+  {
+   "ID": 30,
+   "post_author": 3,
+   "post_type": "post",
+   "post_status": "future",
+   "post_name": "coming-soon-spring-timetable",
+   "post_title": "Coming soon: spring timetable",
+   "post_date": "2026-12-12 16:46:43",
+   "post_date_gmt": "2026-12-12 16:46:43",
+   "post_modified": "2026-12-12 16:46:43",
+   "post_modified_gmt": "2026-12-12 16:46:43",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "open",
+   "ping_status": "open",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 0,
+   "guid": "http://localhost:8080/?p=30"
+  },
+  {
+   "ID": 9201,
+   "post_author": 5,
+   "post_type": "revision",
+   "post_status": "inherit",
+   "post_name": "19-revision-v1",
+   "post_title": "A short history of the bicycle",
+   "post_date": "2026-10-30 17:41:24",
+   "post_date_gmt": "2026-10-30 17:41:24",
+   "post_modified": "2026-10-30 17:41:24",
+   "post_modified_gmt": "2026-10-30 17:41:24",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "open",
+   "ping_status": "open",
+   "post_parent": 19,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 0,
+   "guid": "http://localhost:8080/?p=9201"
+  },
+  {
+   "ID": 9202,
+   "post_author": 5,
+   "post_type": "post",
+   "post_status": "trash",
+   "post_name": "old-draft__trashed",
+   "post_title": "Old draft",
+   "post_date": "2026-10-30 17:41:24",
+   "post_date_gmt": "2026-10-30 17:41:24",
+   "post_modified": "2026-10-30 17:41:24",
+   "post_modified_gmt": "2026-10-30 17:41:24",
+   "post_content": "",
+   "post_excerpt": "",
+   "post_content_filtered": "",
+   "post_password": "",
+   "to_ping": "",
+   "pinged": "",
+   "comment_status": "open",
+   "ping_status": "open",
+   "post_parent": 0,
+   "menu_order": 0,
+   "post_mime_type": "",
+   "comment_count": 0,
+   "guid": "http://localhost:8080/?p=9202"
+  }
+ ],
+ "postmeta": [
+  {
+   "meta_id": 9301,
+   "post_id": 9202,
+   "meta_key": "_wp_trash_meta_status",
+   "meta_value": "draft"
+  },
+  {
+   "meta_id": 9302,
+   "post_id": 9202,
+   "meta_key": "_wp_trash_meta_time",
+   "meta_value": "1796000000"
+  },
+  {
+   "meta_id": 9303,
+   "post_id": 9202,
+   "meta_key": "_wp_desired_post_slug",
+   "meta_value": "old-draft"
+  }
+ ],
+ "term_taxonomy": [
+  {
+   "term_taxonomy_id": 22,
+   "term_id": 22,
+   "taxonomy": "post_tag",
+   "description": "",
+   "parent": 0,
+   "count": 1
+  }
+ ],
+ "term_relationship": [
+  {
+   "id": "19:22",
+   "object_id": 19,
+   "term_taxonomy_id": 22,
+   "term_order": 0
+  },
+  {
+   "id": "29:22",
+   "object_id": 29,
+   "term_taxonomy_id": 22,
+   "term_order": 0
+  }
+ ],
+ "comment": [
+  {
+   "comment_ID": 9101,
+   "comment_post_ID": 19,
+   "comment_author": "Tom Becker",
+   "comment_author_email": "tom@example.com",
+   "comment_author_url": "",
+   "comment_author_IP": "",
+   "comment_date": "2026-12-01 10:00:00",
+   "comment_date_gmt": "2026-12-01 10:00:00",
+   "comment_content": "Nice history.",
+   "comment_karma": 0,
+   "comment_approved": "1",
+   "comment_agent": "",
+   "comment_type": "comment",
+   "comment_parent": 0,
+   "user_id": 3
+  }
+ ],
+ "option": [
+  {
+   "option_id": 46,
+   "option_name": "default_role",
+   "option_value": "subscriber",
+   "autoload": "on"
+  },
+  {
+   "option_id": 103,
+   "option_name": "wp_user_roles",
+   "option_value": "a:5:{s:13:\"administrator\";a:2:{s:4:\"name\";s:13:\"Administrator\";s:12:\"capabilities\";a:61:{s:13:\"switch_themes\";b:1;s:11:\"edit_themes\";b:1;s:16:\"activate_plugins\";b:1;s:12:\"edit_plugins\";b:1;s:10:\"edit_users\";b:1;s:10:\"edit_files\";b:1;s:14:\"manage_options\";b:1;s:17:\"moderate_comments\";b:1;s:17:\"manage_categories\";b:1;s:12:\"manage_links\";b:1;s:12:\"upload_files\";b:1;s:6:\"import\";b:1;s:15:\"unfiltered_html\";b:1;s:10:\"edit_posts\";b:1;s:17:\"edit_others_posts\";b:1;s:20:\"edit_published_posts\";b:1;s:13:\"publish_posts\";b:1;s:10:\"edit_pages\";b:1;s:4:\"read\";b:1;s:8:\"level_10\";b:1;s:7:\"level_9\";b:1;s:7:\"level_8\";b:1;s:7:\"level_7\";b:1;s:7:\"level_6\";b:1;s:7:\"level_5\";b:1;s:7:\"level_4\";b:1;s:7:\"level_3\";b:1;s:7:\"level_2\";b:1;s:7:\"level_1\";b:1;s:7:\"level_0\";b:1;s:17:\"edit_others_pages\";b:1;s:20:\"edit_published_pages\";b:1;s:13:\"publish_pages\";b:1;s:12:\"delete_pages\";b:1;s:19:\"delete_others_pages\";b:1;s:22:\"delete_published_pages\";b:1;s:12:\"delete_posts\";b:1;s:19:\"delete_others_posts\";b:1;s:22:\"delete_published_posts\";b:1;s:20:\"delete_private_posts\";b:1;s:18:\"edit_private_posts\";b:1;s:18:\"read_private_posts\";b:1;s:20:\"delete_private_pages\";b:1;s:18:\"edit_private_pages\";b:1;s:18:\"read_private_pages\";b:1;s:12:\"delete_users\";b:1;s:12:\"create_users\";b:1;s:17:\"unfiltered_upload\";b:1;s:14:\"edit_dashboard\";b:1;s:14:\"update_plugins\";b:1;s:14:\"delete_plugins\";b:1;s:15:\"install_plugins\";b:1;s:13:\"update_themes\";b:1;s:14:\"install_themes\";b:1;s:11:\"update_core\";b:1;s:10:\"list_users\";b:1;s:12:\"remove_users\";b:1;s:13:\"promote_users\";b:1;s:18:\"edit_theme_options\";b:1;s:13:\"delete_themes\";b:1;s:6:\"export\";b:1;}}s:6:\"editor\";a:2:{s:4:\"name\";s:6:\"Editor\";s:12:\"capabilities\";a:34:{s:17:\"moderate_comments\";b:1;s:17:\"manage_categories\";b:1;s:12:\"manage_links\";b:1;s:12:\"upload_files\";b:1;s:15:\"unfiltered_html\";b:1;s:10:\"edit_posts\";b:1;s:17:\"edit_others_posts\";b:1;s:20:\"edit_published_posts\";b:1;s:13:\"publish_posts\";b:1;s:10:\"edit_pages\";b:1;s:4:\"read\";b:1;s:7:\"level_7\";b:1;s:7:\"level_6\";b:1;s:7:\"level_5\";b:1;s:7:\"level_4\";b:1;s:7:\"level_3\";b:1;s:7:\"level_2\";b:1;s:7:\"level_1\";b:1;s:7:\"level_0\";b:1;s:17:\"edit_others_pages\";b:1;s:20:\"edit_published_pages\";b:1;s:13:\"publish_pages\";b:1;s:12:\"delete_pages\";b:1;s:19:\"delete_others_pages\";b:1;s:22:\"delete_published_pages\";b:1;s:12:\"delete_posts\";b:1;s:19:\"delete_others_posts\";b:1;s:22:\"delete_published_posts\";b:1;s:20:\"delete_private_posts\";b:1;s:18:\"edit_private_posts\";b:1;s:18:\"read_private_posts\";b:1;s:20:\"delete_private_pages\";b:1;s:18:\"edit_private_pages\";b:1;s:18:\"read_private_pages\";b:1;}}s:6:\"author\";a:2:{s:4:\"name\";s:6:\"Author\";s:12:\"capabilities\";a:10:{s:12:\"upload_files\";b:1;s:10:\"edit_posts\";b:1;s:20:\"edit_published_posts\";b:1;s:13:\"publish_posts\";b:1;s:4:\"read\";b:1;s:7:\"level_2\";b:1;s:7:\"level_1\";b:1;s:7:\"level_0\";b:1;s:12:\"delete_posts\";b:1;s:22:\"delete_published_posts\";b:1;}}s:11:\"contributor\";a:2:{s:4:\"name\";s:11:\"Contributor\";s:12:\"capabilities\";a:5:{s:10:\"edit_posts\";b:1;s:4:\"read\";b:1;s:7:\"level_1\";b:1;s:7:\"level_0\";b:1;s:12:\"delete_posts\";b:1;}}s:10:\"subscriber\";a:2:{s:4:\"name\";s:10:\"Subscriber\";s:12:\"capabilities\";a:2:{s:4:\"read\";b:1;s:7:\"level_0\";b:1;}}}",
+   "autoload": "on"
+  }
+ ]
+}

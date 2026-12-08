@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The browser's first call per file: checks who may upload, the type, the size and the post,
+# before anything is sent; then a pending upload_staging row and a signed PUT URL for the bytes.
+# The browser PUTs the file and calls media_upload_finish. Spec: notes/upload.md.
+kind: script
+label: Start an upload
+params:
+  name: { type: string, label: File name }
+  content_type: { type: string, label: Type, required: false }
+  size: { type: int, label: Bytes }
+  post_id: { type: int, label: For post, required: false }
+returns:
+  id: { type: string }
+  put_url: { type: string }
+  headers: { type: json }
+body: |
+  import "wp" as wp;
+  import "media" as media;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "upload_files") { fail("Sorry, you are not allowed to upload files."); }
+  let type = media::mime_for(args.name);
+  if type == () { fail("Sorry, you are not allowed to upload this file type."); }
+  if args.size > media::MAX_BYTES() { fail("This file exceeds the maximum upload size for this site."); }
+  if args.size <= 0 { fail("File is empty. Please upload something more substantial."); }
+  let post_id = args.post_id ?? 0;
+  if post_id != 0 {
+    let p = table("post").get(post_id);
+    if p == () || ["attachment", "revision", "nav_menu_item"].contains(p.post_type) || p.post_status == "trash" {
+      fail("That post doesn't exist.");
+    }
+    if !wp::can_edit_post(who.caps, who.me, p, "", table("option")) {
+      fail("Sorry, you are not allowed to attach files to this post.");
+    }
+  }
+  let staging = table("upload_staging");
+  let id = uuid_v7();
+  staging.insert(#{ id: id, name: args.name, content_type: type.mime, size: args.size, post_id: post_id,
+                    user_id: who.me, state: "pending", created_at: now().format("%Y-%m-%dT%H:%M:%SZ") });
+  let put = ();
+  try {
+    put = staging.action("presign_put", #{ id: id, column: "content", content_type: type.mime, max_size: args.size });
+  } catch (e) {
+    staging.delete(id);
+    fail(`${e}`);
+  }
+  #{ id: id, put_url: put.url, headers: put.headers }

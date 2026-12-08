@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Every file of the uploads folder as bytes the copy serves itself: the API's public media route
+# /wp-content/uploads/<id> (same path as in WordPress). id = the path under the uploads folder.
+# Written only by media_process_file (and ingress.sh for files found on disk); removed by
+# media_delete. Spec: agents/chunks/03-media/notes/storage.md.
+datasource: local
+title: Upload file
+columns:
+  - { name: id, label: Path, type: string, flags: [id, title, searchable] }
+  - { name: attachment_id, label: Attachment, type: int }
+  - { name: size_name, label: Size, type: string }
+  - { name: content_type, label: Type, type: string }
+  - { name: size, label: Bytes, type: bytes }
+  - { name: width, label: Width, type: int }
+  - { name: height, label: Height, type: int }
+  - { name: created_at, label: Stored, type: string }
+  - { name: content, type: binary }

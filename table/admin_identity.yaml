@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The people who sign in to the web admin: wp_users, read-only.
+# demo_pass is NOT a stored column: it is a constant pbkdf2-sha512 hash of the word "demo",
+# so every existing user signs in with the password `demo` (the user's decision, see
+# FEEDBACK.md: WordPress hashes can't be verified yet). user_pass is never read or written.
+datasource: wp
+title: Admin user
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: user_login, label: Login, type: string }
+  - { name: user_email, label: Email, type: string }
+  - { name: display_name, label: Name, type: string, flags: [title] }
+  - { name: user_status, label: Status, type: int }
+  - { name: demo_pass, type: string, flags: [hidden] }
+mysql:
+  rhai: |
+    sql::select()
+        .from("wp_users")
+        .field("ID")
+        .field("user_login")
+        .field("user_email")
+        .field("display_name")
+        .field("user_status")
+        .expression(sql::expr("'$pbkdf2-sha512$25000$s0S3wD/VOJE5BEuE.Ai89g$yCKCZkxsN.HztrI0kUPO1YGqbtjQs2iCba1ZiAzWD/a4SpuOOfrmcD4OG2OeTaZUtekg/ULiC0buoqW0umoS8A'").alias("demo_pass"))

@@ -1,0 +1,55 @@
+# mysql: the database both apps share, WordPress's own schema.
+# wordpress: the reference original, for study only. The copy never calls it;
+# stopping it must not break anything.
+services:
+  mysql:
+    image: mysql:8
+    # WordPress writes zero dates (0000-00-00 00:00:00) for drafts; strict mode refuses them.
+    # WordPress relaxes its own session; Vantage can't yet (FEEDBACK.md), so the server does.
+    command: ["--sql-mode=ONLY_FULL_GROUP_BY,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION"]
+    environment:
+      MYSQL_ROOT_PASSWORD: mysql
+      MYSQL_DATABASE: wordpress
+    ports:
+      - "127.0.0.1::3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pmysql"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  wordpress:
+    image: wordpress:php8.3-apache
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      WORDPRESS_DB_HOST: mysql:3306
+      WORDPRESS_DB_USER: root
+      WORDPRESS_DB_PASSWORD: mysql
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_TABLE_PREFIX: wp_
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./refs/wordpress:/var/www/html
+      # Uploads belong to the copy (data/uploads); WordPress reads the same files.
+      - ./data/uploads:/var/www/html/wp-content/uploads
+
+  # ImageMagick for uploads (datasource `uploads`, run_in: { service: magick }): the copy's own
+  # tool, nothing installed on the Mac. scripts/wp-uploads runs here with `docker exec`.
+  magick:
+    build: ./docker/magick
+    command: ["sleep", "infinity"]
+    working_dir: /project
+    volumes:
+      - ./data/uploads:/project/data/uploads
+      - ./scripts:/project/scripts:ro
+      # The desktop's run temp dirs (save_to_file / put_file), at the same path inside, so a
+      # path an action passes means the same file on both sides. Colima shares $HOME only.
+      - ${HOME}/Library/Caches/vantage-ui/files:${HOME}/Library/Caches/vantage-ui/files
+
+volumes:
+  mysql-data:

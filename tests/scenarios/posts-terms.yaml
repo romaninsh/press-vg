@@ -1,0 +1,139 @@
+# Chunk 01 Posts: categories and tags (term_add, term_update, term_delete).
+# Spec: agents/chunks/01-posts/notes/terms.md. Fixture: tests/fixtures/posts.json.
+# Ids are term_taxonomy ids; in the fixture term ids equal them. Default category: term 1.
+fixtures: posts
+vars:
+  office:     { record: post, id: 11 }
+  old_news:   { record: post, id: 13 }
+  soon:       { record: post, id: 15 }
+  uncat:      { record: term_taxonomy, id: 1 }
+  news:       { record: term_taxonomy, id: 3 }
+  food:       { record: term_taxonomy, id: 5 }
+  recipes:    { record: term_taxonomy, id: 8 }
+  city_break: { record: term_taxonomy, id: 10 }
+
+scenarios:
+  terms:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T10:00:00Z
+    steps:
+      - step: Adding the category Travel
+        do: { action: term_add, args: { taxonomy: category, name: " Travel ", description: "Trips" } }
+        assert:
+          - result.existed == false
+          - table("term").get(result.term_id).name == "Travel"
+          - table("term").get(result.term_id).slug == "travel"
+          - table("term").get(result.term_id).term_group == 0
+          - table("term_taxonomy").get(result.id).taxonomy == "category"
+          - table("term_taxonomy").get(result.id).parent == 0
+          - table("term_taxonomy").get(result.id).count == 0
+          - table("term_taxonomy").get(result.id).description == "Trips"
+        vars:
+          travel: { record: term_taxonomy, from: result.id }
+        what_if: [empty-name]
+      - step: A child category with accents gets a plain slug and the parent's term id
+        do: { action: term_add, args: { taxonomy: category, name: "Lisbon Café", parent_id: $travel } }
+        what_if: [duplicate-category]
+        assert:
+          - table("term").get(result.term_id).slug == "lisbon-cafe"
+          - table("term_taxonomy").get(result.id).parent == travel.term_id
+        vars:
+          lisbon: { record: term_taxonomy, from: result.id }
+      - step: The same name under another parent is allowed and its slug takes the parent's
+        do: { action: term_add, args: { taxonomy: category, name: "Travel", parent_id: $lisbon } }
+        assert:
+          - table("term").get(result.term_id).slug == "travel-lisbon-cafe"
+      - step: The same name as a tag is allowed with the same slug
+        do: { action: term_add, args: { taxonomy: post_tag, name: "Travel" } }
+        assert:
+          - table("term").get(result.term_id).slug == "travel"
+          - table("term_taxonomy").get(result.id).taxonomy == "post_tag"
+        what_if: [duplicate-tag]
+      - step: The editor's Add New Category with an existing name ticks the existing one
+        do: { action: term_add, args: { taxonomy: category, name: "travel", if_exists: use } }
+        assert:
+          - result.existed == true
+          - result.id == travel.term_taxonomy_id
+      - step: Quick Edit renames the child category and keeps its slug and description
+        do: { action: term_update, args: { id: $lisbon, name: "Lisbon" } }
+        assert:
+          - table("term").get(lisbon.term_id).name == "Lisbon"
+          - table("term").get(lisbon.term_id).slug == "lisbon-cafe"
+        what_if: [slug-taken, parent-loop]
+
+  duplicate-category:
+    steps:
+      - step: Another top-level category named travel is refused
+        do: { action: term_add, args: { taxonomy: category, name: "travel" } }
+        fails: "A term with the name provided already exists with this parent."
+
+  empty-name:
+    steps:
+      - step: A category needs a name
+        do: { action: term_add, args: { taxonomy: category, name: "  " } }
+        fails: "A name is required for this term."
+
+  duplicate-tag:
+    steps:
+      - step: A tag differing only in case is refused
+        do: { action: term_add, args: { taxonomy: post_tag, name: "CITY BREAK" } }
+        fails: "A term with the name provided already exists in this taxonomy."
+
+  slug-taken:
+    steps:
+      - step: Giving the child the slug of Travel is refused
+        do: { action: term_update, args: { id: $lisbon, slug: "travel" } }
+        fails: "is already in use by another term."
+
+  parent-loop:
+    steps:
+      - step: Travel can't move under its own sub-category
+        do: { action: term_update, args: { id: $travel, parent_id: $lisbon } }
+        fails: "A category can't be moved under one of its own sub-categories."
+
+  delete-category:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T10:00:00Z
+    steps:
+      - step: Deleting News moves its only-News posts to Uncategorized
+        do: { action: term_delete, args: { ids: "3" } }
+        assert:
+          - result.deleted == 1
+          - news == ()
+          - table("term").get(3) == ()
+          - table("term_relationship").where("object_id", 11).where("term_taxonomy_id", 1).count() == 1
+          - table("term_relationship").where("object_id", 13).where("term_taxonomy_id", 1).count() == 1
+          - table("term_relationship").where("object_id", 11).where("term_taxonomy_id", 10).count() == 1
+          - uncat.count == 2
+      - step: Deleting Food moves Recipes to the top and Coming soon to Uncategorized
+        do: { action: term_delete, args: { ids: "5" } }
+        assert:
+          - food == ()
+          - recipes.parent == 0
+          - table("term_relationship").where("object_id", 15).where("term_taxonomy_id", 1).count() == 1
+          - uncat.count == 2
+        what_if: [delete-default]
+
+  delete-default:
+    steps:
+      - step: The default category can't be deleted
+        do: { action: term_delete, args: { ids: "1" } }
+        fails: "The default category cannot be deleted."
+
+  tags:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T10:00:00Z
+    steps:
+      - step: Deleting a tag removes it from its posts without adding anything
+        do: { action: term_delete, args: { ids: "10" } }
+        assert:
+          - city_break == ()
+          - table("term").get(10) == ()
+          - table("term_relationship").where("object_id", 11).count() == 1
+          - table("term_relationship").where("object_id", 11).where("term_taxonomy_id", 3).count() == 1
+      - step: Bulk delete skips the default category and deletes the rest
+        do: { action: term_delete, args: { ids: "1,8" } }
+        assert:
+          - result.deleted == 1
+          - uncat != ()
+          - recipes == ()

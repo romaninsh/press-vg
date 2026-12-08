@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Tags for the web admin (Tags screen, the editor's Tags box and its most used tags):
+# term_taxonomy rows of taxonomy 'post_tag'. id = term_taxonomy_id.
+datasource: wp
+title: Tag
+id_column: id
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: term_id, type: int }
+  - { name: name, type: string, flags: [title] }
+  - { name: slug, type: string }
+  - { name: description, type: string }
+  - { name: posts, type: int }
+mysql:
+  rhai: |
+    sql::select()
+        .from("wp_term_taxonomy")
+        .inner_join("wp_terms", "t", sql::expr("t.term_id = wp_term_taxonomy.term_id"))
+        .expression(sql::expr("wp_term_taxonomy.term_taxonomy_id").alias("id"))
+        .expression(sql::expr("CAST(wp_term_taxonomy.term_id AS SIGNED)").alias("term_id"))
+        .expression(sql::expr("t.name").alias("name"))
+        .expression(sql::expr("t.slug").alias("slug"))
+        .expression(sql::expr("wp_term_taxonomy.description").alias("description"))
+        .expression(sql::expr("CAST(wp_term_taxonomy.count AS SIGNED)").alias("posts"))
+        .where(sql::expr("wp_term_taxonomy.taxonomy = 'post_tag'"))
+        .order_by(sql::expr("t.name"), "asc")

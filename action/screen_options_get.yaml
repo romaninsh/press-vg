@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Screen Options of the signed-in person for one screen: edit-post (Posts list), edit-category,
+# edit-post_tag, post (the editor); chunk 02/04: edit-page, page, edit-comments. WordPress's usermeta keys and defaults. Spec:
+# notes/screen-options.md.
+kind: script
+label: Screen options
+params:
+  screen: { type: string, label: "Screen (edit-post, edit-page, edit-comments, edit-category, edit-post_tag, post, page, users, upload)" }
+returns:
+  per_page: { type: int }
+  hidden: { type: string }
+  mode: { type: string }
+  layout: { type: int }
+body: |
+  import "wp" as wp;
+  import "php_serialize" as php;
+  let db = #{ usermeta: table("usermeta") };
+  let uid = if session.is_desktop() { 1 } else { session.user_id };
+  let screen = args.screen ?? "";
+  let per_key = switch screen { "edit-post" => "edit_post_per_page", "edit-category" => "edit_category_per_page",
+                                "edit-post_tag" => "edit_post_tag_per_page", "edit-page" => "edit_page_per_page",
+                                "edit-comments" => "edit_comments_per_page", "users" => "users_per_page", "upload" => "upload_per_page", "post" => "", "page" => "", _ => () };
+  let editor = screen == "post" || screen == "page";
+  if per_key == () { fail("Unknown screen"); }
+  let hidden_key = if editor { `metaboxhidden_${screen}` } else { `manage${screen}columnshidden` };
+  let out = #{ per_page: 0, hidden: "", mode: "", layout: 0 };
+  if per_key != "" {
+    let v = wp::user_meta(db, uid, per_key);
+    let n = 20;
+    if v != () { try { n = parse_int(`${v}`); } catch { n = 20; } }
+    if n < 1 || n > 999 { n = 20; }
+    out.per_page = n;
+  }
+  let hv = wp::user_meta(db, uid, hidden_key);
+  if hv == () {
+    if editor { out.hidden = "slugdiv,trackbacksdiv,postcustom,postexcerpt,commentstatusdiv,commentsdiv,authordiv,revisionsdiv"; }
+  } else {
+    let list = [];
+    try { list = php::maybe_unserialize(`${hv}`); } catch { list = []; }
+    if type_of(list) == "array" {
+      let s = "";
+      for x in list { if s != "" { s += ","; } s += `${x}`; }
+      out.hidden = s;
+    }
+  }
+  if screen == "edit-post" {
+    out.mode = "list";
+    let s = wp::user_meta(db, uid, "wp_user-settings");
+    if s != () {
+      for pair in `${s}`.split("&") {
+        if pair == "posts_list_mode=excerpt" { out.mode = "excerpt"; }
+      }
+    }
+  }
+  // chunk 03: the Media Library's grid or list (update_user_option 'media_library_mode')
+  if screen == "upload" {
+    let m = wp::user_meta(db, uid, "wp_media_library_mode");
+    out.mode = if m != () && `${m}` == "list" { "list" } else { "grid" };
+  }
+  if editor {
+    let l = wp::user_meta(db, uid, `screen_layout_${screen}`);
+    out.layout = if l != () && `${l}` == "1" { 1 } else { 2 };
+  }
+  out

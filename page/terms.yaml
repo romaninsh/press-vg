@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Terms
+body:
+  - kind: binder
+    name: terms
+    observe: term
+    params:
+      columns: [term_id, name, slug]
+      default_sort: { column: name, direction: asc }

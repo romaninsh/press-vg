@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The "All dates" dropdown of the Posts and Pages lists: one row per post type and month that
+# has rows. id `<post_type>:<YYYYMM>`; filter on post_type (chunk 02, pages-list.md).
+datasource: wp
+title: Post month
+id_column: id
+columns:
+  - { name: id, type: string, flags: [id] }
+  - { name: post_type, type: string }
+  - { name: month, type: string }
+  - { name: label, type: string, flags: [title] }
+  - { name: posts, type: int }
+mysql:
+  rhai: |
+    let inner = sql::select()
+        .from("wp_posts")
+        .expression(sql::expr("CONCAT(post_type, ':', DATE_FORMAT(MIN(post_date), '%Y%m'))").alias("id"))
+        .expression(sql::expr("post_type").alias("post_type"))
+        .expression(sql::expr("DATE_FORMAT(post_date, '%Y%m')").alias("month"))
+        .expression(sql::expr("DATE_FORMAT(MIN(post_date), '%M %Y')").alias("label"))
+        .expression(sql::expr("CAST(COUNT(*) AS SIGNED)").alias("posts"))
+        .where(sql::expr("post_type IN ('post', 'page') AND post_status NOT IN ('auto-draft', 'trash')"))
+        .group_by(sql::ident("post_type"))
+        .group_by(sql::ident("month"));
+    sql::select().from_as(inner, "m").field("id").field("post_type").field("month").field("label").field("posts")

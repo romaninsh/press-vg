@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The same upload_file rows, keyed by route_id (the path with `/` as `~`): the API's media route
+# /wp-content/uploads/<route_id> reads this key, because a media route can't serve an id that
+# contains `/` (chunk 03 questions.md V1, checked 2026-12-08). Web apps map a WordPress upload
+# path to it with uploadUrl() (web/admin/src/lib/media.ts). Read-only.
+datasource: local
+table: upload_file
+title: Served upload file
+id_column: route_id
+columns:
+  - { name: route_id, type: string, flags: [id] }
+  - { name: id, label: Path, type: string, flags: [title] }
+  - { name: content_type, type: string }
+  - { name: content, type: binary }
+deny:
+  actions: [insert, update, delete, delete_all, import]

@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop confirmation before a permanent delete. Callers pass #{ title, text }.
+kind: confirm
+dialog:
+  title: "${row.title}"
+  description: "${row.text}"
+  confirm_label: Delete Permanently
+  cancel_label: Keep
+  confirm_style: danger
+  size: sm

@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# One record whose 30 days in the Trash are over (wp_scheduled_delete), run by
+# workflow/cleanup_trash.yaml: a post still in the Trash is deleted for good (post_purge), a
+# comment still in the Trash too (chunk 04's comment_delete); a record restored meanwhile (or
+# gone) only loses its _wp_trash_meta_status and _wp_trash_meta_time rows. Either way the
+# record leaves the set; a second run finds nothing to do.
+# Spec: agents/chunks/08-revisions/notes/cleanup-workflow.md.
+kind: script
+table: cleanup_trash
+label: Empty from the Trash
+returns:
+  deleted: { type: int }
+body: |
+  import "wp" as wp;
+  let id = parse_int(`${row.object_id}`);
+  let n = 0;
+  if row.kind == "post" && row.in_trash == 1 {
+    n = actions.post_purge(#{ ids: `${id}` }).deleted;
+  } else if row.kind == "comment" && row.in_trash == 1 {
+    n = actions.comment_delete(#{ ids: `${id}` }).done;
+  } else if row.kind == "post" {
+    let meta = table("postmeta");
+    atomic {
+      wp::delete_rows(table("postmeta").where("post_id", id).where("meta_key", "in", ["_wp_trash_meta_status", "_wp_trash_meta_time"]), meta);
+    }
+  } else {
+    let meta = table("commentmeta");
+    atomic {
+      wp::delete_rows(table("commentmeta").where("comment_id", id).where("meta_key", "in", ["_wp_trash_meta_status", "_wp_trash_meta_time"]), meta);
+    }
+  }
+  #{ deleted: n }

@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Raw admin over the Media Library (attachments, read through admin_media). Every chunk-03
+# action is reachable here: Upload…, Clear failed uploads; rows Edit details…, Attach…, Detach,
+# Set as featured image…, Delete Permanently.
+title: Media
+body:
+  - kind: binder
+    name: media
+    observe: admin_media
+    params:
+      columns:
+        ID: { label: "#", width: 60 }
+        post_title: { label: Title, pin: true }
+        file: { label: File }
+        post_mime_type:
+          label: Type
+          color: { blue: ["image/*"], magenta: ["video/*"], cyan: ["audio/*"], yellow: ["application/*"] }
+        parent_title: { label: Uploaded to }
+        author_name: { label: Author }
+        post_date: { label: Date }
+        width: { label: Width }
+        height: { label: Height }
+        filesize: { label: Bytes }
+        alt: { label: Alternative Text }
+      default_sort: { column: post_date, direction: desc }
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      filter: [mime_group, post_parent, month]
+      toolbar:
+        - media_upload_desktop
+        - label: Clear failed uploads
+          action: |
+            let r = actions.media_staging_clear();
+            toast(`${r.cleared} uploads cleared`, "success");
+      row_actions:
+        - label: Edit details…
+          action: |
+            let f = actions.media_update_form(row);
+            actions.media_update(f);
+            toast("Media file updated.", "success");
+        - label: Attach…
+          action: |
+            let f = actions.media_attach_form(row);
+            actions.media_attach(f);
+            toast("Media file attached.", "success");
+        - label: Detach
+          when: 'row.post_parent != 0'
+          action: |
+            actions.media_detach(#{ ids: `${row.ID}` });
+            toast("Media file detached.", "success");
+        - label: Set as featured image of post…
+          when: 'row.mime_group == "image"'
+          action: |
+            let f = actions.media_attach_form(row);
+            actions.post_set_thumbnail(#{ post_id: f.post_id, attachment_id: row.ID });
+            toast("Featured image set.", "success");
+        - label: Remove featured image of post…
+          action: |
+            let f = actions.media_attach_form(row);
+            actions.post_remove_thumbnail(#{ post_id: f.post_id });
+            toast("Featured image removed.", "success");
+        - label: Delete Permanently
+          action: |
+            if actions.confirm_delete(#{ title: `Delete “${row.post_title}” permanently?`,
+                text: "The attachment and its files on disk are removed. This can't be undone." }) {
+              let r = actions.media_delete(#{ ids: `${row.ID}` });
+              toast("Media file permanently deleted.", "success");
+            }

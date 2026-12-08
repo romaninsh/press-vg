@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Auto-drafts older than 7 days (wp_delete_auto_drafts): the source of
+# workflow/cleanup_auto_drafts.yaml. A query table because a workflow's `where:` can't read
+# the clock. 7 is wp::auto_draft_days() in lib/wp.rhai: keep the two in step. post_date is
+# site local time and NOW() the database's, as WordPress compares them.
+# Spec: agents/chunks/08-revisions/notes/cleanup-workflow.md.
+datasource: wp
+title: Old auto-draft
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: post_type, label: Type, type: string }
+  - { name: post_date, label: Created, type: string, flags: [title] }
+deny:
+  actions: [insert, update, delete, delete_all, import]
+mysql:
+  rhai: |
+    let inner = sql::select()
+        .from("wp_posts")
+        .expression(sql::expr("wp_posts.ID").alias("ID"))
+        .field("post_type")
+        .expression(sql::expr("DATE_FORMAT(post_date, '%Y-%m-%d %H:%i:%s')").alias("post_date"))
+        .where(sql::expr("post_status = 'auto-draft' AND DATE_SUB(NOW(), INTERVAL 7 DAY) > post_date"));
+    sql::select().from_as(inner, "ad").field("ID").field("post_type").field("post_date")

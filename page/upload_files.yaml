@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# The files the copy serves (data/local.sqlite upload_file), one row per file in data/uploads,
+# and the uploads still in progress. Read-only review.
+title: Upload files
+body:
+  - kind: binder
+    name: upload_files
+    observe: upload_file
+    params:
+      columns:
+        id: { label: Path, pin: true }
+        attachment_id: { label: "Attachment #", width: 100 }
+        size_name:
+          label: Size
+          color: { blue: [full], muted: [thumbnail], cyan: [medium, medium_large], magenta: [large] }
+        content_type: { label: Type }
+        size: { label: Bytes }
+        width: { label: Width }
+        height: { label: Height }
+        created_at: { label: Stored }
+      default_sort: { column: id, direction: desc }
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+  - kind: binder
+    name: upload_staging
+    observe: upload_staging
+    params:
+      columns:
+        name: { label: File, pin: true }
+        content_type: { label: Type }
+        size: { label: Bytes }
+        post_id: { label: "For post #" }
+        user_id: { label: "By user #" }
+        state:
+          label: State
+          color: { warning: [pending], danger: [failed] }
+          labels: { pending: Uploading, failed: Failed }
+        error: { label: Error }
+        created_at: { label: Started }
+      default_sort: { column: created_at, direction: desc }
+      allow_add: false
+      allow_edit: false

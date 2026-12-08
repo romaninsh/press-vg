@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Restore posts from the Trash (wp_untrash_post): back as a draft (WordPress 5.6+), or, for
+# the Undo link after trashing, the status they had (previous_status: true). Slug and comment
+# statuses come back, the trash meta goes, counts are recounted. Spec: notes/trash.md.
+kind: script
+label: Restore
+atomic: true
+params:
+  ids: { type: string, label: "Post ids, comma-separated" }
+  previous_status: { type: bool, label: "Put the previous status back (Undo)", required: false }
+returns:
+  restored: { type: int }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let ids = wp::parse_ids(args.ids);
+  if ids.len() == 0 { fail("Please select at least one item to perform this action on."); }
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock") };
+  wp::check_posts(db, who, ids, "delete", "Sorry, you are not allowed to restore this item from the Trash.");
+  let ctx = wp::post_ctx(db, who.me);
+  let done = 0;
+  for id in ids {
+    let p = db.post.get(id);
+    if p == () || !["post", "page"].contains(p.post_type) || p.post_status != "trash" { continue; }
+    let status = ();
+    if args.previous_status == true {
+      status = wp::post_meta(db, id, "_wp_trash_meta_status");
+      if status == () || status == "" || status == "trash" { status = "draft"; }
+    }
+    if wp::untrash_post(db, id, status, ctx) { done += 1; }
+  }
+  #{ restored: done }

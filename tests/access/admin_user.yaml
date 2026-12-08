@@ -1,0 +1,28 @@
+# Users list per role (chunk 05): list_users lists everyone; anyone else reads only their own
+# row (the Profile).
+app: admin
+table: admin_user
+cases:
+  - name: administrators list every user
+    as: admin.demo
+    list: { count: 6 }
+  - name: an author lists only himself
+    as: author.tom
+    list: { count: 1 }
+  - name: an author can't read another user
+    as: author.tom
+    record: { user_login: aisha }
+    read: { visible: false }
+  - name: an author reads his own row
+    as: author.tom
+    record: { user_login: tom }
+    read: { visible: true }
+  - name: a subscriber reads his own row
+    as: subscriber.sam
+    record: { user_login: sam }
+    read: { visible: true }
+  - name: the users list is read-only
+    as: admin.demo
+    record: { user_login: tom }
+    patch: { display_name: Changed }
+    expect: refused

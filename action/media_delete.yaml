@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Delete media permanently (wp_delete_attachment, force): the featured-image links to it on every
+# post, its comments and their meta, term relationships, its meta and row, the upload_file rows,
+# then its files in data/uploads (a file another attachment also names is kept). Ids that are
+# not attachments are skipped. Spec: agents/chunks/03-media/notes/delete.md.
+# The rows go in one atomic block; the files after it (the command can't run in a transaction).
+kind: script
+label: Delete Permanently
+params:
+  ids: { type: string, label: "Attachment ids, comma-separated" }
+returns:
+  deleted: { type: int }
+  files_left: { type: int }
+body: |
+  import "wp" as wp;
+  import "media" as media;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let ids = wp::parse_ids(args.ids);
+  if ids.len() == 0 { fail("Please select at least one item to perform this action on."); }
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock") };
+  // refuse the whole call at the first item the caller may not delete
+  let todo = [];
+  for id in ids {
+    let a = db.post.get(id);
+    if a == () || a.post_type != "attachment" { continue; }
+    if !wp::can_delete_post(who.caps, who.me, a, "", db.option) { fail("Sorry, you are not allowed to delete this item."); }
+    todo.push(id);
+  }
+  let files = table("upload_file");
+  let gone = [];
+  let done = atomic {
+    let done = 0;
+    for id in todo {
+      let attached = wp::text(wp::post_meta(db, id, "_wp_attached_file"));
+      for f in media::attachment_files(attached, wp::post_meta(db, id, "_wp_attachment_metadata")) {
+        let in_use = false;
+        for m in db.meta.where("meta_key", "_wp_attached_file").where("meta_value", f).list() {
+          if m.post_id != id { in_use = true; }
+        }
+        if !in_use {
+          gone.push(f);
+          if files.where("id", f).first() != () { files.delete(f); }
+        }
+      }
+      for fid in files.where("attachment_id", id).ids() { files.delete(fid); }
+      wp::delete_rows(db.meta.where("meta_key", "_thumbnail_id").where("meta_value", `${id}`), db.meta);
+      if wp::delete_post(db, id) { done += 1; }
+    }
+    done
+  };
+  let left = 0;
+  if gone.len() > 0 {
+    try {
+      actions.media_remove_files(#{ files: media::json_texts(gone) });
+    } catch (e) {
+      left = gone.len();
+    }
+  }
+  #{ deleted: done, files_left: left }

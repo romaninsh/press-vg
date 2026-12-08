@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for post_bulk_edit (posts page toolbar "Bulk Edit…"). "-1" or empty = no change.
+kind: form
+dialog:
+  title: Bulk Edit
+  confirm_label: Update
+form:
+  fields:
+    - { name: ids, type: string, label: "Post ids, comma-separated" }
+    - { name: category_ids, type: string, label: "Ticked category ids", required: false }
+    - { name: indeterminate_category_ids, type: string, label: "Category ids left as they are", required: false }
+    - { name: tags, type: string, label: "Tags to add", required: false }
+    - { name: post_author, type: string, label: "Author id", required: false }
+    - { name: comment_status, type: string, label: Comments, choices: [open, closed], required: false }
+    - { name: ping_status, type: string, label: Pings, choices: [open, closed], required: false }
+    - { name: post_status, type: string, label: Status, choices: [publish, future, private, pending, draft], required: false }
+    - { name: sticky, type: string, label: Sticky, choices: [sticky, unsticky], required: false }
+    - { name: post_parent, type: string, label: "Parent page id (pages; 0 = none)", required: false }
+    - { name: page_template, type: string, label: "Template (pages)", choices: [default, page-no-title], required: false }

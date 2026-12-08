@@ -1,0 +1,150 @@
+# Chunk 01 Posts: Trash, Undo, Restore (to draft), Delete Permanently, Empty Trash.
+# Spec: agents/chunks/01-posts/notes/trash.md (comment helpers: chunk 04's
+# trash_post_comments / untrash_post_comments). Fixture: tests/fixtures/posts.json.
+# Clock 2026-12-08T10:00:00Z = unix 1796724000 (_wp_trash_meta_time).
+fixtures: posts
+vars:
+  office:     { record: post, id: 11 }
+  idea:       { record: post, id: 12 }
+  old_news:   { record: post, id: 13 }
+  old_rev:    { record: post, id: 14 }
+  hello:      { record: post, id: 16 }
+  ana:        { record: comment, id: 101 }
+  bob:        { record: comment, id: 102 }
+  news:       { record: term_taxonomy, id: 3 }
+  city_break: { record: term_taxonomy, id: 10 }
+  office_meta: { vista: postmeta, where: { post_id: 11 } }
+  sticky_opt: { vista: option, where: { option_name: sticky_posts } }
+
+scenarios:
+  trash:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T10:00:00Z
+    steps:
+      - step: The published sticky post with two comments goes to the Trash
+        do: { action: post_trash, args: { ids: "11" } }
+        assert:
+          - result.moved == 1
+          - office.post_status == "trash"
+          - office.post_name == "our-new-office-is-open__trashed"
+          - office.post_modified == "2026-12-08 10:00:00"
+          - office.post_date == "2026-12-01 09:00:00"
+          - office_meta.where("meta_key", "_wp_trash_meta_status").first().meta_value == "publish"
+          - office_meta.where("meta_key", "_wp_trash_meta_time").first().meta_value == "1796724000"
+          - office_meta.where("meta_key", "_wp_desired_post_slug").first().meta_value == "our-new-office-is-open"
+          - 'office_meta.where("meta_key", "_wp_trash_meta_comments_status").first().meta_value == "a:2:{i:101;s:1:\"1\";i:102;s:1:\"0\";}"'
+          - ana.comment_approved == "post-trashed"
+          - bob.comment_approved == "post-trashed"
+          - office.comment_count == 1
+          - news.count == 0
+          - city_break.count == 0
+          - sticky_opt.first().option_value == "a:1:{i:0;i:11;}"
+        what_if: [already-trashed, trash-draft]
+      - step: Undo puts it back as it was, comments included
+        do: { action: post_restore, args: { ids: "11", previous_status: true } }
+        assert:
+          - result.restored == 1
+          - office.post_status == "publish"
+          - office.post_name == "our-new-office-is-open"
+          - office_meta.where("meta_key", "_wp_trash_meta_status").count() == 0
+          - office_meta.where("meta_key", "_wp_trash_meta_time").count() == 0
+          - office_meta.where("meta_key", "_wp_desired_post_slug").count() == 0
+          - office_meta.where("meta_key", "_wp_trash_meta_comments_status").count() == 0
+          - ana.comment_approved == "1"
+          - bob.comment_approved == "0"
+          - news.count == 1
+      - step: Trashed again, a new post may take its slug while it waits
+        clock: +1h
+        do: |
+          actions.post_trash(#{ ids: "11" });
+          let id = actions.post_new().id;
+          actions.post_save(#{ id: id, intent: "publish", post_title: "Our new office is open", post_content: "Again" });
+          #{ id: id }
+        assert:
+          - table("post").get(result.id).post_name == "our-new-office-is-open"
+          - office.post_name == "our-new-office-is-open__trashed"
+      - step: Restore brings it back as a draft with its old slug (drafts may share one until published)
+        do: { action: post_restore, args: { ids: "11" } }
+        assert:
+          - office.post_status == "draft"
+          - office.post_name == "our-new-office-is-open"
+          - office.post_date_gmt == "2026-12-01 09:00:00"
+          - office.post_modified == "2026-12-08 11:00:00"
+          - ana.comment_approved == "1"
+          - news.count == 0
+        what_if: [restore-not-trashed]
+
+  already-trashed:
+    steps:
+      - step: A post already in the Trash is skipped
+        do: { action: post_trash, args: { ids: "13" } }
+        assert:
+          - result.moved == 0
+          - old_news.post_name == "old-news__trashed"
+
+  trash-draft:
+    steps:
+      - step: A draft keeps its floating date and empty slug in the Trash
+        do: { action: post_trash, args: { ids: "12" } }
+        assert:
+          - idea.post_status == "trash"
+          - idea.post_date == "2026-12-02 10:00:00"
+          - idea.post_date_gmt == "0000-00-00 00:00:00"
+          - idea.post_name == ""
+          - table("postmeta").where("post_id", 12).where("meta_key", "_wp_desired_post_slug").count() == 0
+          - table("postmeta").where("post_id", 12).where("meta_key", "_wp_trash_meta_status").first().meta_value == "draft"
+          - table("postmeta").where("post_id", 12).where("meta_key", "_wp_trash_meta_comments_status").count() == 0
+
+  restore-not-trashed:
+    steps:
+      - step: Restoring a post that isn't in the Trash changes nothing
+        do: { action: post_restore, args: { ids: "16" } }
+        assert:
+          - result.restored == 0
+          - hello.post_status == "publish"
+
+  delete:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T10:00:00Z
+    steps:
+      - step: Deleting the trashed post removes it, its revision, meta and term links
+        do: { action: post_delete, args: { ids: "13" } }
+        assert:
+          - result.deleted == 1
+          - old_news == ()
+          - old_rev == ()
+          - table("postmeta").where("post_id", 13).count() == 0
+          - table("postmeta").where("post_id", 14).count() == 0
+          - table("term_relationship").where("object_id", 13).count() == 0
+          - news.count == 1
+        what_if: [delete-published]
+      - step: Deleting the sticky post removes its comments and unsticks it
+        do: |
+          actions.post_trash(#{ ids: "11" });
+          actions.post_delete(#{ ids: "11" })
+        assert:
+          - office == ()
+          - ana == ()
+          - bob == ()
+          - table("commentmeta").where("comment_id", 101).count() == 0
+          - sticky_opt.first().option_value == "a:0:{}"
+          - news.count == 0
+          - city_break.count == 0
+      - step: Empty Trash deletes every trashed post
+        do: |
+          actions.post_trash(#{ ids: "12,16" });
+          actions.posts_empty_trash()
+        assert:
+          - result.deleted == 2
+          - idea == ()
+          - hello == ()
+          - table("post").where("post_status", "trash").count() == 0
+          - table("post").get(15) != ()
+
+  delete-published:
+    steps:
+      - step: Delete Permanently skips a post that isn't in the Trash
+        do: { action: post_delete, args: { ids: "16" } }
+        assert:
+          - result.deleted == 0
+          - hello != ()

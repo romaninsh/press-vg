@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Chunk 07 public site: images and files whose parent is none or a published post/page.
+# file: the path under the uploads folder; sizes: the `sizes` part of _wp_attachment_metadata
+# only (the PHP-serialized text from `s:5:"sizes"` up to `image_meta`, which is left out),
+# parsed by the page. Served as `attachments`.
+datasource: wp
+title: Site attachment
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: post_title, type: string, flags: [title] }
+  - { name: post_excerpt, type: string }
+  - { name: post_mime_type, type: string }
+  - { name: post_parent, type: int }
+  - { name: menu_order, type: int }
+  - { name: file, type: string }
+  - { name: alt, type: string }
+  - { name: width, type: int }
+  - { name: height, type: int }
+  - { name: sizes, type: string }
+deny:
+  actions: [insert, update, delete, delete_all, import]
+mysql:
+  rhai: |
+    let meta = |key| `(SELECT pm.meta_value FROM wp_postmeta pm WHERE pm.post_id = p.ID AND pm.meta_key = '${key}' ORDER BY pm.meta_id LIMIT 1)`;
+    let inner = sql::select()
+        .from_as("wp_posts", "p")
+        .left_join("wp_posts", "pp", sql::expr("pp.ID = p.post_parent"))
+        .expression(sql::expr("p.ID").alias("ID"))
+        .expression(sql::expr("p.post_title").alias("post_title"))
+        .expression(sql::expr("p.post_excerpt").alias("post_excerpt"))
+        .expression(sql::expr("p.post_mime_type").alias("post_mime_type"))
+        .expression(sql::expr("p.post_parent").alias("post_parent"))
+        .expression(sql::expr("p.menu_order").alias("menu_order"))
+        .expression(sql::expr(meta.call("_wp_attached_file")).alias("file"))
+        .expression(sql::expr(`COALESCE(${meta.call("_wp_attachment_image_alt")}, '')`).alias("alt"))
+        .expression(sql::expr(meta.call("_wp_attachment_metadata")).alias("meta"))
+        .where(sql::expr("p.post_type = 'attachment' AND p.post_status = 'inherit' AND (p.post_parent = 0 OR (pp.post_status = 'publish' AND pp.post_password = ''))"));
+    sql::select()
+        .from_as(inner, "a")
+        .field("ID").field("post_title").field("post_excerpt").field("post_mime_type").field("post_parent")
+        .field("menu_order").field("file").field("alt")
+        .expression(sql::expr(`CAST(REGEXP_SUBSTR(REGEXP_SUBSTR(a.meta, '^a:[0-9]+:.s:5:"width";i:[0-9]+'), '[0-9]+$') AS SIGNED)`).alias("width"))
+        .expression(sql::expr(`CAST(REGEXP_SUBSTR(REGEXP_SUBSTR(a.meta, 's:6:"height";i:[0-9]+'), '[0-9]+$') AS SIGNED)`).alias("height"))
+        .expression(sql::expr(`COALESCE(REGEXP_SUBSTR(a.meta, 's:5:"sizes";a:[0-9]+:\\{(s:[0-9]+:"[^"]*";a:[0-9]+:\\{[^}]*\\})*\\}'), '')`).alias("sizes"))

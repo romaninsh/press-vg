@@ -1,0 +1,99 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Bulk Edit on the Posts list (bulk_edit_posts). "No change" is "", "-1" or a param left out.
+# Categories: (the post's ∩ still-indeterminate) ∪ ticked; tags are added, never removed.
+# Spec: notes/bulk-edit.md. Pages (chunk 02, page-quick-edit.md): post_parent and page_template;
+# with a new parent, that page and its ancestors are skipped and named in skipped_titles.
+kind: script
+label: Bulk Edit
+atomic: true
+params:
+  ids: { type: string, label: "Post ids, comma-separated" }
+  category_ids: { type: string, label: "Ticked category ids", required: false }
+  indeterminate_category_ids: { type: string, label: "Indeterminate category ids", required: false }
+  tags: { type: string, label: "Tags to add", required: false }
+  post_author: { type: string, label: "Author id", required: false }
+  comment_status: { type: string, label: "Comments (open, closed)", required: false }
+  ping_status: { type: string, label: "Pings (open, closed)", required: false }
+  post_status: { type: string, label: "Status", required: false }
+  sticky: { type: string, label: "Sticky (sticky, unsticky)", required: false }
+  post_parent: { type: string, label: "Parent page id (0 = none)", required: false }
+  page_template: { type: string, label: "Template", required: false }
+returns:
+  updated: { type: int }
+  skipped: { type: int }
+  skipped_titles: { type: array }
+  locked: { type: int }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "edit_posts") { fail("Sorry, you are not allowed to edit posts."); }
+  let ids = wp::parse_ids(args.ids);
+  if ids.len() == 0 { fail("Please select at least one item to perform this action on."); }
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock"), user: table("user") };
+  let uid = who.me;
+  let locked = 0;
+  let given = |v| v != () && `${v}` != "" && `${v}` != "-1";
+  let ticked = wp::parse_ids(args.category_ids);
+  let keep = wp::parse_ids(args.indeterminate_category_ids);
+  let new_tags = if given.call(args.tags) { wp::tag_ids(db, args.tags) } else { [] };
+  let updated = 0;
+  let skipped = 0;
+  let skipped_titles = [];
+  let new_parent = if given.call(args.post_parent) { parse_int(`${args.post_parent}`) } else { () };
+  let blocked = if new_parent != () && new_parent > 0 { wp::page_and_ancestors(db, new_parent) } else { [] };
+  if given.call(args.page_template) { wp::check_page_template(args.page_template); }
+  for id in ids {
+    let p = db.post.get(id);
+    if p == () || !["post", "page"].contains(p.post_type) || p.post_status == "trash" { skipped += 1; continue; }
+    let is_page = p.post_type == "page";
+    // bulk_edit_posts: posts the caller may not edit are skipped (chunk 05)
+    let may_edit = wp::can_edit_post(who.caps, who.me, p, "", db.option);
+    if !may_edit { skipped += 1; skipped_titles.push(wp::text(p.post_title)); continue; }
+    if given.call(args.post_author) && parse_int(`${args.post_author}`) != (p.post_author ?? 0)
+       && !wp::can(who.caps, wp::type_cap(p.post_type, "edit_others_posts")) {
+      fail("Sorry, you are not allowed to edit posts as this user.");
+    }
+    if is_page && blocked.contains(id) { skipped += 1; skipped_titles.push(wp::text(p.post_title)); continue; }
+    // chunk 08 (post-lock.md): a post someone else is editing is left out and counted
+    if wp::lock_holder(db, id, uid) != () { locked += 1; continue; }
+    let ctx = wp::post_ctx(db, uid);
+    let changes = #{};
+    if !is_page && ticked.len() > 0 {
+      let set = [];
+      for tt in wp::post_tax_ids(db, id, "category") { if keep.contains(tt) { set.push(tt); } }
+      for tt in ticked { if !set.contains(tt) { set.push(tt); } }
+      changes.category_ids = set;
+    }
+    if !is_page && new_tags.len() > 0 {
+      let set = wp::post_tax_ids(db, id, "post_tag");
+      for tt in new_tags { if !set.contains(tt) { set.push(tt); } }
+      changes.tag_ids = set;
+    }
+    if given.call(args.post_author) { changes.post_author = parse_int(`${args.post_author}`); }
+    if given.call(args.comment_status) { changes.comment_status = args.comment_status; }
+    if !is_page && given.call(args.ping_status) { changes.ping_status = args.ping_status; }
+    if given.call(args.post_status) {
+      changes.post_status = wp::save_status(who.caps, p.post_type, args.post_status, p.post_status, may_edit);
+      if changes.post_status == "publish" && (["draft", "pending", "auto-draft", "future"].contains(p.post_status)) {
+        let local = wp::now_local(ctx.tz, ctx.clock);
+        changes.date_set = true;
+        changes.post_date = local;
+        ctx.date_gmt = wp::now_gmt();
+      }
+    }
+    if is_page {
+      if new_parent != () { changes.post_parent = if new_parent < 0 { 0 } else { new_parent }; }
+      if given.call(args.page_template) { changes.page_template = `${args.page_template}`; }
+    } else if wp::can(who.caps, "edit_others_posts") && wp::can(who.caps, "publish_posts") {
+      if args.sticky == "sticky" { changes.sticky = true; }
+      else if args.sticky == "unsticky" { changes.sticky = false; }
+    }
+    wp::write_post(db, id, changes, ctx);
+    // chunk 08: bulk_edit_posts goes through wp_update_post (a revision only when none exists)
+    wp::save_revision(db, id, uid);
+    updated += 1;
+  }
+  #{ updated: updated, skipped: skipped, skipped_titles: skipped_titles, locked: locked }

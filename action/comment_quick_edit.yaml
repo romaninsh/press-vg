@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Quick Edit on the Comments list (wp_ajax_edit_comment): text, name, email, URL; status and
+# date untouched. Spec: notes/comment-edit.md.
+kind: script
+label: Quick Edit
+atomic: true
+params:
+  id: { type: int, label: Comment }
+  content: { type: string, label: Comment, required: false }
+  author: { type: string, label: Name, required: false }
+  email: { type: string, label: Email, required: false }
+  url: { type: string, label: URL, required: false }
+returns:
+  id: { type: int }
+body: |
+  import "wp" as wp;
+  import "comments" as cm;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "edit_posts") { fail("Sorry, you are not allowed to edit comments on this post."); }
+  let db = #{ comment: table("comment"), commentmeta: table("commentmeta"), post: table("post"),
+              meta: table("postmeta"), option: table("option"), clock: table("site_clock"), who: who };
+  let id = parse_int(`${args.id}`);
+  let c = db.comment.get(id);
+  if c == () { fail("Invalid comment ID."); }
+  cm::guard(db, c);
+  let content = `${args.content ?? ""}`;
+  let check = content;
+  check.trim();
+  if check == "" { fail("Please type your comment text."); }
+  db.comment.patch(id, #{
+    comment_content: wp::filter_content(content, who.caps),
+    comment_author: `${args.author ?? ""}`, comment_author_email: `${args.email ?? ""}`,
+    comment_author_url: `${args.url ?? ""}`,
+  });
+  cm::recount(db, [c.comment_post_ID]);
+  #{ id: id }

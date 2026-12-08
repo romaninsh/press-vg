@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The public site's comment form (chunk 07 notes/comments.md): wp_handle_comment_submission,
+# wp_allow_comment and check_comment, in WordPress's order, with its messages (no "Error: "
+# prefix). Every visitor is a guest (user_id 0). The caller's IP can't be read by an action
+# (FEEDBACK.md): comment_author_IP is stored empty and the flood rule's address half is the
+# rate limit below; the user agent comes from the page. Logic: lib/comments.rhai `submit`.
+kind: script
+label: Post Comment
+atomic: true
+rate_limit: { per_second: 0.0667, burst: 2 }
+params:
+  post_id: { type: int, label: Post }
+  parent: { type: int, label: "In reply to (0 = a new comment)", required: false }
+  author: { type: string, label: Name, required: false }
+  email: { type: string, label: Email, required: false }
+  url: { type: string, label: Website, required: false }
+  comment: { type: string, label: Comment, required: false }
+  user_agent: { type: string, label: User agent, required: false }
+  post_password: { type: string, label: Post password, required: false }
+body: |
+  import "comments" as cm;
+  let db = #{ comment: table("comment"), commentmeta: table("commentmeta"), post: table("post"),
+              meta: table("postmeta"), option: table("option"), clock: table("site_clock"), user: table("user") };
+  cm::submit(db, args)

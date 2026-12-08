@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for screen_options_save (user meta page toolbar "Screen Options…"), for user 1.
+kind: form
+dialog:
+  title: Screen Options
+  confirm_label: Apply
+form:
+  fields:
+    - { name: screen, type: string, label: Screen, choices: [edit-post, edit-category, edit-post_tag, post], default: edit-post }
+    - { name: per_page, type: int, label: Number of items per page, required: false }
+    - { name: hidden, type: string, label: "Hidden columns / boxes, comma-separated", required: false }
+    - { name: mode, type: string, label: View mode, choices: [list, excerpt], required: false }
+    - { name: layout, type: int, label: "Layout (1 or 2 columns)", required: false }

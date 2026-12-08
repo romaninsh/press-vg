@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# What the bytes of an upload are: ImageMagick's format, width, height and EXIF orientation
+# (scripts/wp-uploads probe). `path` is a save_to_file copy in this run's temp dir. Its own
+# action so scenario tests can stub it. Spec: agents/chunks/03-media/notes/storage.md.
+kind: script
+label: Read an uploaded file
+params:
+  path: { type: string }
+returns:
+  format: { type: string }
+  mime: { type: string }
+  width: { type: int }
+  height: { type: int }
+  orientation: { type: int }
+  magick: { type: bool }
+body: |
+  let r = table("upload_run").where("op", "probe").where("input", args.path).list();
+  if r.len() == 0 { fail("The file could not be read."); }
+  let p = r[0];
+  #{ format: p.format ?? "", mime: p.mime ?? "", width: p.width ?? 0, height: p.height ?? 0,
+     orientation: p.orientation ?? 0, magick: p.magick ?? false }

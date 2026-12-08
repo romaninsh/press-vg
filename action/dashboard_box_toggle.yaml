@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A Screen Options checkbox of one Dashboard box: adds it to or removes it from
+# metaboxhidden_dashboard (serialized), keeping every other id (Site Health, Events and News)
+# as WordPress stored it. Answers the dashboard_prefs_get map.
+# Spec: agents/chunks/10-dashboard/notes/screen-options.md.
+kind: script
+label: Show on screen
+atomic: true
+params:
+  box: { type: string, label: "Box (dashboard_right_now, dashboard_activity, dashboard_quick_press)" }
+  hidden: { type: bool, label: Hidden }
+returns:
+  hidden: { type: string }
+  closed: { type: string }
+  normal: { type: string }
+  side: { type: string }
+  column3: { type: string }
+  column4: { type: string }
+  welcome: { type: int }
+body: |
+  import "wp" as wp;
+  import "dashboard" as dash;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let db = #{ usermeta: table("usermeta"), option: table("option"), user: table("user") };
+  dash::check_box(args.box);
+  dash::toggle_in_list(db, who.me, "metaboxhidden_dashboard", `${args.box}`, args.hidden == true);
+  dash::prefs(db, who.me)

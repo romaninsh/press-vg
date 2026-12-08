@@ -1,0 +1,9 @@
+# Who may sign in to the admin (chunk 05, Q-A2): every role with `read`. A person with no role
+# (wp_capabilities a:0:{}) is refused by sign_in with "Sorry, you are not allowed to access this
+# page."; checked live (no seed user has no role). Every role's sign-in must succeed here.
+app: admin
+table: admin_site
+cases:
+  - name: every role signs in and reads the site row
+    as: "*"
+    list: { count: 1 }

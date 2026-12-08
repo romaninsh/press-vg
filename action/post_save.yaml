@@ -1,0 +1,126 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The editor's save (Save Draft, Save as Pending, Publish / Schedule, Update): edit_post +
+# wp_update_post. Only id is required; a param left out keeps the stored value (chunk 02 relies
+# on it). The save rules live in wp::write_post. Spec: notes/editor.md, notes/save-rules.md.
+# Pages (chunk 02, page-attributes.md): post_parent, menu_order, page_template; categories,
+# tags, sticky and pings are ignored for them.
+kind: script
+label: Save post
+atomic: true
+params:
+  id: { type: int, label: Post }
+  intent: { type: string, label: "Intent (draft, pending, publish, update)", required: false }
+  post_status: { type: string, label: Status, required: false }
+  post_title: { type: string, label: Title, required: false }
+  post_content: { type: string, label: Content, required: false }
+  post_excerpt: { type: string, label: Excerpt, required: false }
+  post_name: { type: string, label: Slug, required: false }
+  visibility: { type: string, label: "Visibility (public, password, private)", required: false }
+  post_password: { type: string, label: Password, required: false }
+  sticky: { type: bool, label: Sticky, required: false }
+  date: { type: string, label: "Date (YYYY-MM-DD HH:MM:SS, empty = unchanged)", required: false }
+  category_ids: { type: string, label: "Category ids, comma-separated", required: false }
+  tags: { type: string, label: "Tags, comma-separated", required: false }
+  allow_comments: { type: bool, label: Allow comments, required: false }
+  allow_pings: { type: bool, label: Allow pings, required: false }
+  post_author: { type: int, label: Author, required: false }
+  post_parent: { type: int, label: "Parent page (0 = none)", required: false }
+  menu_order: { type: int, label: Order, required: false }
+  page_template: { type: string, label: "Template (default, page-no-title)", required: false }
+returns:
+  id: { type: int }
+  post_status: { type: string }
+  post_name: { type: string }
+  post_date: { type: string }
+  message: { type: string }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock") };
+  let id = parse_int(`${args.id}`);
+  let p = db.post.get(id);
+  if p == () || !["post", "page"].contains(p.post_type) { fail("Sorry, you are not allowed to edit this item."); }
+  let is_page = p.post_type == "page";
+  if p.post_status == "trash" { fail("You cannot edit this item because it is in the Trash. Please restore it and try again."); }
+  let may_edit = wp::can_edit_post(who.caps, who.me, p, "", db.option);
+  if !may_edit { fail(if is_page { "Sorry, you are not allowed to edit this page." } else { "Sorry, you are not allowed to edit this post." }); }
+  let uid = who.me;
+  let ctx = wp::post_ctx(db, uid);
+
+  let title = if args.post_title != () { args.post_title } else { wp::text(p.post_title) };
+  let content = if args.post_content != () { args.post_content } else { wp::text(p.post_content) };
+  let excerpt = if args.post_excerpt != () { args.post_excerpt } else { wp::text(p.post_excerpt) };
+  if title == "" && content == "" && excerpt == "" { fail("Content, title, and excerpt are empty."); }
+
+  let visibility = args.visibility ?? (if p.post_status == "private" { "private" }
+                                       else if wp::text(p.post_password) != "" { "password" } else { "public" });
+  let intent = args.intent ?? "update";
+  let status = args.post_status ?? p.post_status;
+  if visibility == "private" { status = "private"; }
+  if intent == "draft" { status = "draft"; }
+  else if intent == "pending" { status = "pending"; }
+  else if intent == "publish" { if status != "private" { status = "publish"; } }
+  if status == "auto-draft" { status = "draft"; }
+  // people without publish_posts submit for review (chunk 05, _wp_translate_postdata)
+  status = wp::save_status(who.caps, p.post_type, status, p.post_status, may_edit);
+  if !wp::can(who.caps, wp::type_cap(p.post_type, "edit_others_posts")) {
+    if args.post_author != () && parse_int(`${args.post_author}`) != (p.post_author ?? 0) {
+      fail("Sorry, you are not allowed to edit posts as this user.");
+    }
+  }
+
+  let password = if args.post_password != () { args.post_password } else { wp::text(p.post_password) };
+  // stick / unstick only with edit_others_posts and publish_posts (WordPress's edit_post)
+  let sticky = if is_page || !(wp::can(who.caps, "edit_others_posts") && wp::can(who.caps, "publish_posts")) { () } else { args.sticky };
+  if visibility == "password" { if !is_page { sticky = false; } }
+  else if visibility == "private" { password = ""; if !is_page { sticky = false; } }
+  else { password = ""; }
+
+  let changes = #{
+    post_title: title, post_content: wp::filter_content(content, who.caps), post_excerpt: excerpt,
+    post_status: status, post_password: password, sticky: sticky,
+  };
+  if args.post_name != () { changes.post_name = args.post_name; }
+  if args.post_author != () { changes.post_author = parse_int(`${args.post_author}`); }
+  if args.allow_comments != () { changes.comment_status = if args.allow_comments { "open" } else { "closed" }; }
+  if args.allow_pings != () && !is_page { changes.ping_status = if args.allow_pings { "open" } else { "closed" }; }
+  if !is_page && args.category_ids != () { changes.category_ids = wp::parse_ids(args.category_ids); }
+  if !is_page && args.tags != () { changes.tags = args.tags; }
+  if is_page {
+    if args.post_parent != () {
+      let parent = parse_int(`${args.post_parent}`);
+      if parent < 0 { parent = 0; }
+      wp::check_page_parent(db, id, parent);
+      changes.post_parent = parent;
+    }
+    if args.menu_order != () { changes.menu_order = parse_int(`${args.menu_order}`); }
+    if args.page_template != () && `${args.page_template}` != "" {
+      wp::check_page_template(args.page_template);
+      changes.page_template = `${args.page_template}`;
+    }
+  }
+
+  let d = `${args.date ?? ""}`;
+  d.trim();
+  if d != "" && d != p.post_date {
+    let local = wp::parse_local(d);
+    if local == () { fail("Invalid date."); }
+    if local != p.post_date {
+      changes.date_set = true;
+      changes.post_date = local;
+      ctx.date_gmt = wp::local_to_gmt(local, ctx.tz, table("site_clock", #{ local: local }));
+    }
+  }
+
+  let r = wp::write_post(db, id, changes, ctx);
+  // chunk 08: a revision when title, content or excerpt changed; edit_post's wp_set_post_lock
+  wp::save_revision(db, id, uid);
+  wp::set_lock(db, id, uid);
+  r.message = if r.post_status == "pending" { "submitted" }
+              else if r.post_status == "future" { "scheduled" }
+              else if r.post_status == "draft" { "draft_updated" }
+              else if intent == "publish" { "published" } else { "updated" };
+  r

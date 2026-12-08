@@ -1,0 +1,132 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Raw admin over wp_posts (every type). Each chunk-01 and chunk-02 action is reachable here
+# (pages use the same post_* actions; Save… and Quick Edit… carry Parent, Order, Template).
+title: Posts (all types)
+body:
+  - kind: binder
+    name: posts
+    observe: post
+    params:
+      columns:
+        ID: { label: "#", width: 60 }
+        post_title: { label: Title, pin: true }
+        post_type:
+          label: Type
+          color:
+            blue: [post]
+            cyan: [page]
+            magenta: [attachment]
+            muted: [revision]
+            yellow: ["wp_*", nav_menu_item, customize_changeset]
+        post_status:
+          label: Status
+          color:
+            success: [publish]
+            info: [future]
+            muted: [draft, auto-draft, inherit]
+            warning: [pending]
+            accent: [private]
+            danger: [trash]
+          labels:
+            publish: Published
+            future: Scheduled
+            draft: Draft
+            pending: Pending Review
+            private: Private
+            trash: Trash
+            auto-draft: Auto Draft
+            inherit: Inherit
+        post_name: { label: Slug }
+        parent.post_title: { label: Parent }
+        menu_order: { label: Order }
+        author.display_name: { label: Author }
+        post_date: { label: Date }
+        comment_count: { label: Comments, tooltip: "Approved comments (WordPress's cached count)" }
+      default_sort: { column: post_date, direction: desc }
+      toolbar:
+        - post_new
+        - label: Add New Page
+          action: |
+            let r = actions.post_new(#{ post_type: "page" });
+            toast(`Page #${r.id} created (auto-draft)`, "success");
+        - label: Quick Draft…
+          action: |
+            let f = actions.quick_draft_form();
+            let r = actions.quick_draft(f);
+            toast(`Draft #${r.id} created`, "success");
+        - label: Bulk Edit…
+          action: |
+            let f = actions.post_bulk_edit_form();
+            let r = actions.post_bulk_edit(f);
+            toast(`${r.updated} updated, ${r.skipped} skipped ${r.skipped_titles}`, "success");
+        - label: Empty Trash
+          action: |
+            if actions.posts_empty_trash_confirm() {
+              let r = actions.posts_empty_trash();
+              toast(`${r.deleted} posts permanently deleted`, "success");
+            }
+        # chunk 08: the editor's autosave and edit-lock calls (dialogs ask for the params)
+        - post_autosave
+        - post_lock_take
+        - label: Empty Pages Trash
+          action: |
+            if actions.confirm_empty(#{ title: "Empty Pages Trash?", text: "Permanently delete every page in the Trash? This can't be undone." }) {
+              let r = actions.posts_empty_trash(#{ post_type: "page" });
+              toast(`${r.deleted} pages permanently deleted`, "success");
+            }
+      row_actions:
+        - label: Save…
+          when: '(row.post_type == "post" || row.post_type == "page") && row.post_status != "trash"'
+          action: |
+            let f = actions.post_save_form(row);
+            let r = actions.post_save(f);
+            toast(`Saved: ${r.post_status}, ${r.post_name}`, "success");
+        - label: Quick Edit…
+          when: '(row.post_type == "post" || row.post_type == "page") && row.post_status != "trash"'
+          action: |
+            let f = actions.post_quick_edit_form(row);
+            actions.post_quick_edit(f);
+        - label: Move to Trash
+          when: '(row.post_type == "post" || row.post_type == "page") && row.post_status != "trash"'
+          action: |
+            let r = actions.post_trash(#{ ids: `${row.ID}` });
+            if r.front_page_reset { toast("Your homepage now shows your latest posts.", "info"); }
+        - label: Restore
+          when: '(row.post_type == "post" || row.post_type == "page") && row.post_status == "trash"'
+          action: |
+            actions.post_restore(#{ ids: `${row.ID}` });
+        - label: Delete Permanently
+          when: '(row.post_type == "post" || row.post_type == "page") && row.post_status == "trash"'
+          action: |
+            if actions.confirm_delete(#{ title: `Delete “${row.post_title}” permanently?`,
+                text: "It is removed with its meta, comments and revisions. This can't be undone." }) {
+              actions.post_delete(#{ ids: `${row.ID}` });
+            }
+        - label: Take edit lock
+          when: 'row.post_type == "post" || row.post_type == "page"'
+          action: |
+            let r = actions.post_lock_take(#{ post_id: row.ID, take_over: true });
+            toast("Edit lock taken", "success");
+        - label: Release edit lock
+          when: 'row.post_type == "post" || row.post_type == "page"'
+          action: |
+            actions.post_lock_release(#{ post_id: row.ID });
+            toast("Edit lock released", "success");
+        - label: Restore This Revision
+          when: 'row.post_type == "revision"'
+          action: |
+            let r = actions.revision_restore(#{ revision_id: row.ID });
+            toast(`Post #${r.post_id} restored to revision from ${r.restored_from}`, "success");
+        - label: Recount comments
+          action: |
+            actions.comment_recount(#{ post_ids: `${row.ID}` });
+        - label: Publish scheduled post
+          when: 'row.post_status == "future"'
+          action: |
+            import "wp" as wp;
+            let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+                        tax: table("term_taxonomy"), term: table("term"), option: table("option") };
+            atomic {
+              if wp::publish_due(db, parse_int(`${row.ID}`)) { toast("Published", "success"); }
+              else { toast("Not due yet", "warning"); }
+            }

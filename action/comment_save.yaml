@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The Edit Comment screen's Update (edit_comment + wp_update_comment): author, content, status
+# (1, 0, spam; no trash meta written), date (site time) and parent with WordPress's rules.
+# Spec: notes/comment-edit.md.
+kind: script
+label: Update comment
+atomic: true
+params:
+  id: { type: int, label: Comment }
+  author: { type: string, label: Name, required: false }
+  email: { type: string, label: Email, required: false }
+  url: { type: string, label: URL, required: false }
+  content: { type: string, label: Comment }
+  status: { type: string, label: "Status (1 approved, 0 pending, spam)" }
+  comment_date: { type: string, label: "Submitted on (YYYY-MM-DD HH:MM:SS, empty = unchanged)", required: false }
+  comment_parent: { type: int, label: "In reply to (comment id, 0 = none)", required: false }
+returns:
+  id: { type: int }
+  comment_post_ID: { type: int }
+body: |
+  import "wp" as wp;
+  import "comments" as cm;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "edit_posts") { fail("Sorry, you are not allowed to edit comments on this post."); }
+  let db = #{ comment: table("comment"), commentmeta: table("commentmeta"), post: table("post"),
+              meta: table("postmeta"), option: table("option"), clock: table("site_clock"), who: who };
+  let id = parse_int(`${args.id}`);
+  let c = db.comment.get(id);
+  if c == () { fail("Invalid comment ID."); }
+  cm::guard(db, c);
+  if wp::text(c.comment_approved) == "trash" { fail("This comment is in the Trash. Please move it out of the Trash if you want to edit it."); }
+  let content = `${args.content ?? ""}`;
+  let check = content;
+  check.trim();
+  if check == "" { fail("Please type your comment text."); }
+  let status = `${args.status}`;
+  if status == "approve" { status = "1"; } else if status == "hold" { status = "0"; }
+  if !["1", "0", "spam"].contains(status) { fail("Invalid comment status."); }
+  let patch = #{
+    comment_content: wp::filter_content(content, who.caps),
+    comment_author: `${args.author ?? ""}`, comment_author_email: `${args.email ?? ""}`,
+    comment_author_url: `${args.url ?? ""}`, comment_approved: status,
+  };
+  if args.comment_parent != () {
+    let np = parse_int(`${args.comment_parent}`);
+    cm::parent_check(db, c, np, status);
+    if np != (c.comment_parent ?? 0) { patch.comment_parent = np; }
+  }
+  let d = `${args.comment_date ?? ""}`;
+  d.trim();
+  if d != "" {
+    let local = wp::parse_local(d);
+    if local == () { fail("Invalid date."); }
+    if local != wp::db_date(c.comment_date) {
+      patch.comment_date = local;
+      patch.comment_date_gmt = wp::local_to_gmt(local, wp::site_tz(db), table("site_clock", #{ local: local }));
+    }
+  }
+  db.comment.patch(id, patch);
+  cm::recount(db, [c.comment_post_ID]);
+  #{ id: id, comment_post_ID: c.comment_post_ID }

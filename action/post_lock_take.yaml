@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The editor's edit lock (wp_set_post_lock / wp_check_post_lock / wp_refresh_post_lock):
+# called on open and every 30 s with take_over false (someone else holding it is answered,
+# nothing written), and by "Take over" with take_over true. locked_by 0 = the lock is yours.
+# Spec: agents/chunks/08-revisions/notes/post-lock.md.
+kind: script
+label: Take over
+atomic: true
+params:
+  post_id: { type: int, label: Post }
+  take_over: { type: bool, label: Take over, required: false }
+returns:
+  locked_by: { type: int }
+  name: { type: string }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let db = #{ post: table("post"), meta: table("postmeta"), option: table("option"), user: table("user") };
+  let id = parse_int(`${args.post_id}`);
+  let p = db.post.get(id);
+  if p == () || !["post", "page"].contains(p.post_type) { fail("Sorry, you are not allowed to edit this item."); }
+  if !wp::can_edit_post(who.caps, who.me, p, "", db.option) {
+    fail(if p.post_type == "page" { "Sorry, you are not allowed to edit this page." } else { "Sorry, you are not allowed to edit this post." });
+  }
+  let holder = wp::lock_holder(db, id, who.me);
+  if holder != () && args.take_over != true {
+    return #{ locked_by: holder, name: wp::user_name(db, holder) };
+  }
+  wp::set_lock(db, id, who.me);
+  #{ locked_by: 0, name: "" }

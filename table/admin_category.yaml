@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Categories for the web admin (Categories screen, pickers, the editor's box): term_taxonomy
+# rows of taxonomy 'category' with the term's name. id = term_taxonomy_id (what
+# term_relationships stores). WordPress stores a category's parent as the parent's term_id
+# (`parent`); `parent_id` is the parent's term_taxonomy_id (0 at the top), which the web tree
+# uses. `path` (names from the root, joined with " › ") orders the tree; depth counts up to
+# five ancestors.
+datasource: wp
+title: Category
+id_column: id
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: term_id, type: int }
+  - { name: name, type: string, flags: [title] }
+  - { name: slug, type: string }
+  - { name: description, type: string }
+  - { name: parent, type: int }
+  - { name: parent_id, type: int }
+  - { name: depth, type: int }
+  - { name: path, type: string }
+  - { name: posts, type: int }
+mysql:
+  rhai: |
+    sql::select()
+        .from("wp_term_taxonomy")
+        .inner_join("wp_terms", "t", sql::expr("t.term_id = wp_term_taxonomy.term_id"))
+        .left_join("wp_term_taxonomy", "x1", sql::expr("x1.term_id = wp_term_taxonomy.parent AND x1.taxonomy = 'category' AND wp_term_taxonomy.parent <> 0"))
+        .left_join("wp_terms", "n1", sql::expr("n1.term_id = x1.term_id"))
+        .left_join("wp_term_taxonomy", "x2", sql::expr("x2.term_id = x1.parent AND x2.taxonomy = 'category' AND x1.parent <> 0"))
+        .left_join("wp_terms", "n2", sql::expr("n2.term_id = x2.term_id"))
+        .left_join("wp_term_taxonomy", "x3", sql::expr("x3.term_id = x2.parent AND x3.taxonomy = 'category' AND x2.parent <> 0"))
+        .left_join("wp_terms", "n3", sql::expr("n3.term_id = x3.term_id"))
+        .left_join("wp_term_taxonomy", "x4", sql::expr("x4.term_id = x3.parent AND x4.taxonomy = 'category' AND x3.parent <> 0"))
+        .left_join("wp_terms", "n4", sql::expr("n4.term_id = x4.term_id"))
+        .left_join("wp_term_taxonomy", "x5", sql::expr("x5.term_id = x4.parent AND x5.taxonomy = 'category' AND x4.parent <> 0"))
+        .left_join("wp_terms", "n5", sql::expr("n5.term_id = x5.term_id"))
+        .expression(sql::expr("wp_term_taxonomy.term_taxonomy_id").alias("id"))
+        .expression(sql::expr("CAST(wp_term_taxonomy.term_id AS SIGNED)").alias("term_id"))
+        .expression(sql::expr("t.name").alias("name"))
+        .expression(sql::expr("t.slug").alias("slug"))
+        .expression(sql::expr("wp_term_taxonomy.description").alias("description"))
+        .expression(sql::expr("CAST(wp_term_taxonomy.parent AS SIGNED)").alias("parent"))
+        .expression(sql::expr("CAST(COALESCE(x1.term_taxonomy_id, 0) AS SIGNED)").alias("parent_id"))
+        .expression(sql::expr("CAST((x1.term_taxonomy_id IS NOT NULL) + (x2.term_taxonomy_id IS NOT NULL) + (x3.term_taxonomy_id IS NOT NULL) + (x4.term_taxonomy_id IS NOT NULL) + (x5.term_taxonomy_id IS NOT NULL) AS SIGNED)").alias("depth"))
+        .expression(sql::expr("CONCAT_WS(' › ', n5.name, n4.name, n3.name, n2.name, n1.name, t.name)").alias("path"))
+        .expression(sql::expr("CAST(wp_term_taxonomy.count AS SIGNED)").alias("posts"))
+        .where(sql::expr("wp_term_taxonomy.taxonomy = 'category'"))
+        .order_by(sql::expr("path"), "asc")

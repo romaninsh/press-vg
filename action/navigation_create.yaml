@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Appearance > Menus > Create Menu: a published wp_navigation post as WordPress's REST create
+# writes it (no revision). Being the newest published menu, the site header shows it. The first
+# menu of a site starts with "All pages" (WordPress's fallback content).
+# Spec: agents/chunks/09-menus/notes/menus-screen.md.
+kind: script
+label: Create Menu
+atomic: true
+params:
+  title: { type: string, label: "Menu Name (empty = Navigation, Navigation 2, ...)", required: false }
+returns:
+  id: { type: int }
+body: |
+  import "wp" as wp;
+  import "navigation" as nav;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  nav::require_theme_options(who.caps);
+  let db = #{ post: table("post"), meta: table("postmeta"), option: table("option"), clock: table("site_clock") };
+  let title = wp::text(args.title);
+  title.trim();
+  if title == "" { title = nav::next_name(db); }
+  let first = db.post.where("post_type", "wp_navigation").count() == 0;
+  let tz = wp::site_tz(db);
+  let local = wp::now_local(tz, db.clock);
+  let gmt = wp::now_gmt();
+  let nid = db.post.insert(#{
+    post_author: who.me, post_title: title, post_status: "publish", post_type: "wp_navigation",
+    post_name: "", post_content: if first { "<!-- wp:page-list /-->" } else { "" },
+    post_excerpt: "", post_password: "", to_ping: "", pinged: "", post_content_filtered: "",
+    post_mime_type: "", guid: "", post_parent: 0, menu_order: 0, comment_count: 0,
+    post_date: local, post_date_gmt: gmt, post_modified: local, post_modified_gmt: gmt,
+    comment_status: "closed", ping_status: "closed",
+  });
+  let id = parse_int(`${nid}`);
+  let slug = wp::unique_post_slug(db, wp::slugify(title), id, "publish", "wp_navigation", 0);
+  db.post.patch(id, #{ post_name: slug, guid: wp::guid_for(db, "wp_navigation", id) });
+  #{ id: id }

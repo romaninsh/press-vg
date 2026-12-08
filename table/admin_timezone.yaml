@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Time zones WordPress offers (wp_timezone_choice): the city zones of its ten continents plus
+# UTC, from MySQL's own zone tables (chunk 06, settings-general.md). Used by the Timezone select
+# and by settings_general_save's check. Empty when the server has no zone tables.
+datasource: wp
+title: Time zone
+id_column: name
+columns:
+  - { name: name, label: Zone, type: string, flags: [id, title] }
+mysql:
+  rhai: |
+    sql::select()
+        .from(sql::ident("time_zone_name").dot_of("mysql").alias("z"))
+        .expression(sql::expr("CAST(z.Name AS CHAR)").alias("name"))
+        .where(sql::expr("z.Name = 'UTC' OR z.Name REGEXP '^(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)/'"))

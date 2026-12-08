@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Chunk 07 public site: people with at least one published post or page. Only the public
+# fields (display name, nicename, the Biographical Info); never login, email or password.
+# Served as `authors`.
+datasource: wp
+title: Site author
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: display_name, type: string, flags: [title] }
+  - { name: user_nicename, type: string }
+  - { name: description, type: string }
+  - { name: posts, type: int }
+deny:
+  actions: [insert, update, delete, delete_all, import]
+mysql:
+  rhai: |
+    let inner = sql::select()
+        .from_as("wp_users", "u")
+        .expression(sql::expr("u.ID").alias("ID"))
+        .expression(sql::expr("u.display_name").alias("display_name"))
+        .expression(sql::expr("u.user_nicename").alias("user_nicename"))
+        .expression(sql::expr("COALESCE((SELECT um.meta_value FROM wp_usermeta um WHERE um.user_id = u.ID AND um.meta_key = 'description' LIMIT 1), '')").alias("description"))
+        .expression(sql::expr("CAST((SELECT COUNT(*) FROM wp_posts p WHERE p.post_author = u.ID AND p.post_type = 'post' AND p.post_status = 'publish') AS SIGNED)").alias("posts"))
+        .where(sql::expr("EXISTS (SELECT 1 FROM wp_posts p WHERE p.post_author = u.ID AND p.post_type IN ('post', 'page') AND p.post_status = 'publish')"));
+    let q = sql::select().from_as(inner, "sa");
+    for c in ["ID", "display_name", "user_nicename", "description", "posts"] { q = q.field(c); }
+    q

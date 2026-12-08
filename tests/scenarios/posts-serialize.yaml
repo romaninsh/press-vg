@@ -1,0 +1,93 @@
+# Chunk 01 Posts: lib/php_serialize.rhai (spec: agents/chunks/01-posts/notes/php-serialize.md).
+# Each step is a Rhai block run as an action body that imports the helper.
+fixtures: posts
+
+scenarios:
+  round-trips:
+    session: desktop
+    clock: 2026-12-08T10:00:00Z
+    steps:
+      - step: Serializing every kind of value as PHP does
+        do: |
+          import "php_serialize" as php;
+          #{
+            list: php::serialize([11, 49]),
+            empty: php::serialize([]),
+            comments: php::serialize(#{ "101": "1", "102": "0" }),
+            caps: php::serialize(#{ administrator: true }),
+            utf8: php::serialize("Ünï"),
+            nul: php::serialize(()),
+            flt: php::serialize(1.5),
+            whole: php::serialize(1.0),
+            neg: php::serialize(-3),
+            not_int_key: php::serialize(#{ "03": 1 }),
+            nested: php::serialize(#{ a: [1, "x"], b: false }),
+            ordered: php::serialize_pairs([["z", 1], ["a", 2]])
+          }
+        assert:
+          - result.list == "a:2:{i:0;i:11;i:1;i:49;}"
+          - result.empty == "a:0:{}"
+          - 'result.comments == "a:2:{i:101;s:1:\"1\";i:102;s:1:\"0\";}"'
+          - 'result.caps == "a:1:{s:13:\"administrator\";b:1;}"'
+          - 'result.utf8 == "s:5:\"Ünï\";"'
+          - result.nul == "N;"
+          - result.flt == "d:1.5;"
+          - result.whole == "d:1;"
+          - result.neg == "i:-3;"
+          - 'result.not_int_key == "a:1:{s:2:\"03\";i:1;}"'
+          - 'result.nested == "a:2:{s:1:\"a\";a:2:{i:0;i:1;i:1;s:1:\"x\";}s:1:\"b\";b:0;}"'
+          - 'result.ordered == "a:2:{s:1:\"z\";i:1;s:1:\"a\";i:2;}"'
+      - step: Reading WordPress's own values back
+        do: |
+          import "php_serialize" as php;
+          let sticky = php::unserialize("a:2:{i:0;i:11;i:1;i:49;}");
+          let st = php::unserialize("a:2:{i:38;s:1:\"1\";i:39;s:1:\"0\";}");
+          let caps = php::unserialize("a:1:{s:13:\"administrator\";b:1;}");
+          let txt = php::unserialize("s:5:\"Ünï\";");
+          let semi = php::unserialize("s:3:\"a;b\";");
+          #{
+            sticky_is_list: type_of(sticky) == "array",
+            sticky_second: sticky[1],
+            st_38: st["38"],
+            st_39: st["39"],
+            admin: caps.administrator,
+            txt: txt,
+            semi: semi,
+            nul: php::unserialize("N;") == (),
+            flt: php::unserialize("d:0.5;"),
+            maybe_plain: php::maybe_unserialize("1"),
+            maybe_list: php::maybe_unserialize("a:1:{i:0;i:7;}")[0],
+            is_ser: php::is_serialized("a:0:{}"),
+            not_ser: php::is_serialized("hello")
+          }
+        assert:
+          - result.sticky_is_list == true
+          - result.sticky_second == 49
+          - result.st_38 == "1"
+          - result.st_39 == "0"
+          - result.admin == true
+          - result.txt == "Ünï"
+          - result.semi == "a;b"
+          - result.nul == true
+          - result.flt == 0.5
+          - result.maybe_plain == "1"
+          - result.maybe_list == 7
+          - result.is_ser == true
+          - result.not_ser == false
+        what_if: [php-object, wrong-length]
+
+  php-object:
+    steps:
+      - step: A PHP object is refused
+        do: |
+          import "php_serialize" as php;
+          php::unserialize("O:8:\"stdClass\":0:{}")
+        fails: "unsupported type 'O'"
+
+  wrong-length:
+    steps:
+      - step: A string whose byte length is wrong is refused
+        do: |
+          import "php_serialize" as php;
+          php::unserialize("s:3:\"Ünï\";")
+        fails: "php::unserialize: malformed"

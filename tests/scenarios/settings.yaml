@@ -1,0 +1,352 @@
+# Chunk 06 Settings: what each settings_*_save action stores in wp_options, as WordPress's
+# options.php + sanitize_option would, and its side effects. Specs:
+# agents/chunks/06-settings/notes/*.md. Fixture: tests/fixtures/settings.json (the settings
+# options of the seed, pages 2, 3 (privacy, draft), 34-37 and a draft page 9401, post 10,
+# categories 1 and 7, tag 22, four rows of the admin_timezone query table).
+fixtures: settings
+
+scenarios:
+  general:
+    session:
+      app: admin
+      user_id: 1
+      user_login: demo
+      display_name: demo
+      role: administrator
+      caps: &admin_caps ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export,"
+    steps:
+      - step: Demo renames the site and picks a UTC+2 offset and custom formats
+        do:
+          action: settings_general_save
+          args:
+            blogname: "Tom & Jerry's <Blog>"
+            blogdescription: "  Just a site  "
+            siteurl: http://localhost:8080
+            home: http://localhost:8080
+            admin_email: owner@example.com
+            users_can_register: true
+            default_role: author
+            timezone: UTC+2
+            date_format: j.n.Y
+            time_format: H:i
+            start_of_week: 0
+        assert:
+          - result.saved == true
+          - 'table("option").where("option_name", "blogname").first().option_value == "Tom &amp; Jerry&#039;s &lt;Blog&gt;"'
+          - table("option").where("option_name", "blogdescription").first().option_value == "Just a site"
+          - table("option").where("option_name", "gmt_offset").first().option_value == "2"
+          - table("option").where("option_name", "timezone_string").first().option_value == ""
+          - table("option").where("option_name", "date_format").first().option_value == "j.n.Y"
+          - table("option").where("option_name", "time_format").first().option_value == "H:i"
+          - table("option").where("option_name", "start_of_week").first().option_value == "0"
+          - table("option").where("option_name", "users_can_register").first().option_value == "1"
+          - table("option").where("option_name", "default_role").first().option_value == "author"
+          - table("option").where("option_name", "admin_email").first().option_value == "owner@example.com"
+          - table("option").where("option_name", "new_admin_email").first().option_value == "owner@example.com"
+          - table("option").where("option_name", "adminhash").count() == 0
+          - 'table("option").where("option_name", "rewrite_rules").first().option_value != ""'
+        what_if: [named-zone, url-change, unchanged, bad-email, bad-url, bad-timezone,
+                  editor-role-refused, not-admin]
+
+  named-zone:
+    steps:
+      - step: A city zone blanks gmt_offset, as WordPress stores it
+        do:
+          action: settings_general_save
+          args: { blogname: demo, blogdescription: "", siteurl: http://localhost:8080, home: http://localhost:8080,
+                  admin_email: demo@example.com, users_can_register: false, default_role: subscriber,
+                  timezone: Europe/Berlin, date_format: "F j, Y", time_format: "g:i a", start_of_week: 1 }
+        assert:
+          - table("option").where("option_name", "timezone_string").first().option_value == "Europe/Berlin"
+          - table("option").where("option_name", "gmt_offset").first().option_value == ""
+          - table("option").where("option_name", "users_can_register").first().option_value == "0"
+
+  url-change:
+    steps:
+      - step: A new site address clears the rewrite rules for WordPress to rebuild
+        do:
+          action: settings_general_save
+          args: { blogname: demo, blogdescription: "", siteurl: http://localhost:8080, home: https://example.org,
+                  admin_email: demo@example.com, users_can_register: false, default_role: subscriber,
+                  timezone: UTC+0, date_format: "F j, Y", time_format: "g:i a", start_of_week: 1 }
+        assert:
+          - table("option").where("option_name", "home").first().option_value == "https://example.org"
+          - table("option").where("option_name", "rewrite_rules").first().option_value == ""
+          - table("option").where("option_name", "gmt_offset").first().option_value == "0"
+
+  unchanged:
+    steps:
+      - step: Saving the stored values writes nothing but the new_admin_email row
+        do:
+          action: settings_general_save
+          args: { blogname: demo, blogdescription: "", siteurl: http://localhost:8080, home: http://localhost:8080,
+                  admin_email: demo@example.com, users_can_register: false, default_role: subscriber,
+                  timezone: UTC+0, date_format: "F j, Y", time_format: "g:i a", start_of_week: 1 }
+        assert:
+          - table("option").where("option_name", "new_admin_email").first().autoload == "auto"
+          - 'table("option").where("option_name", "rewrite_rules").first().option_value != ""'
+
+  bad-email:
+    steps:
+      - step: An invalid admin address refuses the save
+        do:
+          action: settings_general_save
+          args: { blogname: other, blogdescription: "", siteurl: http://localhost:8080, home: http://localhost:8080,
+                  admin_email: owner@nowhere, users_can_register: false, default_role: subscriber,
+                  timezone: UTC+0, date_format: "F j, Y", time_format: "g:i a", start_of_week: 1 }
+        fails: "did not appear to be a valid email address"
+
+  bad-url:
+    steps:
+      - step: A site address without http(s) refuses the save
+        do:
+          action: settings_general_save
+          args: { blogname: demo, blogdescription: "", siteurl: http://localhost:8080, home: example.org,
+                  admin_email: demo@example.com, users_can_register: false, default_role: subscriber,
+                  timezone: UTC+0, date_format: "F j, Y", time_format: "g:i a", start_of_week: 1 }
+        fails: "The Site address you entered did not appear to be a valid URL"
+
+  bad-timezone:
+    steps:
+      - step: An unknown zone refuses the save
+        do:
+          action: settings_general_save
+          args: { blogname: demo, blogdescription: "", siteurl: http://localhost:8080, home: http://localhost:8080,
+                  admin_email: demo@example.com, users_can_register: false, default_role: subscriber,
+                  timezone: Mars/Olympus, date_format: "F j, Y", time_format: "g:i a", start_of_week: 1 }
+        fails: "The timezone you have entered is not valid"
+
+  editor-role-refused:
+    steps:
+      - step: Editor isn't offered as the default role
+        do:
+          action: settings_general_save
+          args: { blogname: demo, blogdescription: "", siteurl: http://localhost:8080, home: http://localhost:8080,
+                  admin_email: demo@example.com, users_can_register: true, default_role: editor,
+                  timezone: UTC+0, date_format: "F j, Y", time_format: "g:i a", start_of_week: 1 }
+        fails: "Sorry, you are not allowed to give users that role"
+
+  not-admin:
+    steps:
+      - step: Maria (editor) can't change settings
+        as:
+          app: admin
+          user_id: 2
+          user_login: maria
+          display_name: Maria Lopez
+          role: editor
+          caps: ",moderate_comments,manage_categories,manage_links,upload_files,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,"
+        do:
+          action: settings_general_save
+          args: { blogname: demo, blogdescription: "", siteurl: http://localhost:8080, home: http://localhost:8080,
+                  admin_email: demo@example.com, users_can_register: false, default_role: subscriber,
+                  timezone: UTC+0, date_format: "F j, Y", time_format: "g:i a", start_of_week: 1 }
+        fails: "Sorry, you are not allowed to manage options for this site"
+
+  writing:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: *admin_caps }
+    steps:
+      - step: Demo makes Culture (term 7) the default category
+        do: { action: settings_writing_save, args: { default_category: 7 } }
+        assert:
+          - table("option").where("option_name", "default_category").first().option_value == "7"
+          - table("option").where("option_name", "default_link_category").first().option_value == "2"
+        what_if: [not-a-category]
+
+  not-a-category:
+    steps:
+      - step: A tag can't be the default category
+        do: { action: settings_writing_save, args: { default_category: 22 } }
+        fails: "Invalid category"
+
+  reading:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: *admin_caps }
+    steps:
+      - step: Demo shows the About page on the front and posts on Contact
+        do:
+          action: settings_reading_save
+          args: { show_on_front: page, page_on_front: 34, page_for_posts: 37, posts_per_page: 0,
+                  posts_per_rss: -5, rss_use_excerpt: 1, discourage_search: true }
+        assert:
+          - table("option").where("option_name", "show_on_front").first().option_value == "page"
+          - table("option").where("option_name", "page_on_front").first().option_value == "34"
+          - table("option").where("option_name", "page_for_posts").first().option_value == "37"
+          - table("option").where("option_name", "posts_per_page").first().option_value == "1"
+          - table("option").where("option_name", "posts_per_rss").first().option_value == "5"
+          - table("option").where("option_name", "rss_use_excerpt").first().option_value == "1"
+          - table("option").where("option_name", "blog_public").first().option_value == "0"
+          - table("option").where("option_name", "rewrite_rules").first().option_value == ""
+          - result.same_pages == false
+        what_if: [page-without-pages, draft-page-refused, same-pages]
+
+  page-without-pages:
+    steps:
+      - step: A static front page with no page chosen is stored as latest posts
+        do:
+          action: settings_reading_save
+          args: { show_on_front: page, page_on_front: 0, page_for_posts: 0, posts_per_page: 10,
+                  posts_per_rss: 10, rss_use_excerpt: 0, discourage_search: false }
+        assert:
+          - table("option").where("option_name", "show_on_front").first().option_value == "posts"
+          - table("option").where("option_name", "blog_public").first().option_value == "1"
+          - 'table("option").where("option_name", "rewrite_rules").first().option_value != ""'
+
+  draft-page-refused:
+    steps:
+      - step: A draft page can't be the front page
+        do:
+          action: settings_reading_save
+          args: { show_on_front: page, page_on_front: 9401, page_for_posts: 0, posts_per_page: 10,
+                  posts_per_rss: 10, rss_use_excerpt: 0, discourage_search: false }
+        fails: "Invalid page"
+
+  same-pages:
+    steps:
+      - step: The same page twice is saved, with the warning flag
+        do:
+          action: settings_reading_save
+          args: { show_on_front: page, page_on_front: 34, page_for_posts: 34, posts_per_page: 10,
+                  posts_per_rss: 10, rss_use_excerpt: 0, discourage_search: false }
+        assert:
+          - result.same_pages == true
+          - table("option").where("option_name", "page_for_posts").first().option_value == "34"
+
+  discussion:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: *admin_caps }
+    steps:
+      - step: Demo closes comments on new posts and cleans the moderation words
+        do:
+          action: settings_discussion_save
+          args:
+            default_pingback_flag: true
+            ping_open: false
+            comments_open: false
+            require_name_email: true
+            comment_registration: false
+            close_comments_for_old_posts: false
+            close_comments_days_old: 30
+            show_comments_cookies_opt_in: true
+            thread_comments: true
+            thread_comments_depth: 3
+            page_comments: false
+            comments_per_page: 20
+            default_comments_page: oldest
+            comment_order: desc
+            comments_notify: false
+            moderation_notify: true
+            comment_moderation: false
+            comment_previously_approved: true
+            comment_max_links: 4
+            moderation_keys: "  foo \nbar\nfoo\n\n"
+            disallowed_keys: ""
+            show_avatars: true
+        assert:
+          - table("option").where("option_name", "default_ping_status").first().option_value == "closed"
+          - table("option").where("option_name", "default_comment_status").first().option_value == "closed"
+          - table("option").where("option_name", "comments_notify").first().option_value == ""
+          - table("option").where("option_name", "comment_registration").first().option_value == ""
+          - table("option").where("option_name", "moderation_notify").first().option_value == "1"
+          - table("option").where("option_name", "close_comments_days_old").first().option_value == "30"
+          - table("option").where("option_name", "thread_comments_depth").first().option_value == "3"
+          - table("option").where("option_name", "default_comments_page").first().option_value == "oldest"
+          - table("option").where("option_name", "comment_order").first().option_value == "desc"
+          - table("option").where("option_name", "comment_max_links").first().option_value == "4"
+          - 'table("option").where("option_name", "moderation_keys").first().option_value == "foo\nbar"'
+          - table("option").where("option_name", "wp_notes_notify").first().option_value == "1"
+          - table("option").where("option_name", "avatar_default").first().option_value == "mystery"
+        what_if: [bad-depth]
+
+  bad-depth:
+    steps:
+      - step: Threading deeper than 10 levels is refused
+        do:
+          action: settings_discussion_save
+          args: { default_pingback_flag: true, ping_open: true, comments_open: true, require_name_email: true,
+                  comment_registration: false, close_comments_for_old_posts: false, close_comments_days_old: 14,
+                  show_comments_cookies_opt_in: true, thread_comments: true, thread_comments_depth: 11,
+                  page_comments: false, comments_per_page: 50, default_comments_page: newest, comment_order: asc,
+                  comments_notify: true, moderation_notify: true, comment_moderation: false,
+                  comment_previously_approved: true, comment_max_links: 2, moderation_keys: "", disallowed_keys: "",
+                  show_avatars: true }
+        fails: "Invalid value"
+
+  media:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: *admin_caps }
+    steps:
+      - step: Demo changes the image sizes and turns off crop and year/month folders
+        do:
+          action: settings_media_save
+          args: { thumbnail_size_w: 200, thumbnail_size_h: -200, thumbnail_crop: false,
+                  medium_size_w: 400, medium_size_h: 400, large_size_w: 1200, large_size_h: 1200,
+                  uploads_use_yearmonth_folders: false }
+        assert:
+          - table("option").where("option_name", "thumbnail_size_w").first().option_value == "200"
+          - table("option").where("option_name", "thumbnail_size_h").first().option_value == "200"
+          - table("option").where("option_name", "thumbnail_crop").first().option_value == ""
+          - table("option").where("option_name", "large_size_w").first().option_value == "1200"
+          - table("option").where("option_name", "uploads_use_yearmonth_folders").first().option_value == ""
+          - table("option").where("option_name", "image_default_link_type").first().option_value == "none"
+
+  permalinks:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: *admin_caps }
+    steps:
+      - step: Demo picks Post name and a category base
+        do: { action: settings_permalink_save, args: { selection: "/%postname%/", permalink_structure: "", category_base: "topics/", tag_base: "" } }
+        assert:
+          - table("option").where("option_name", "permalink_structure").first().option_value == "/%postname%/"
+          - table("option").where("option_name", "category_base").first().option_value == "/topics/"
+          - table("option").where("option_name", "tag_base").first().option_value == ""
+          - table("option").where("option_name", "rewrite_rules").first().option_value == ""
+        what_if: [custom-structure, custom-without-tag, unchanged-permalinks]
+
+  custom-structure:
+    steps:
+      - step: "A custom structure gets its leading slash, # removed, slashes collapsed"
+        do: { action: settings_permalink_save, args: { selection: custom, permalink_structure: "blog//%postname%#", category_base: "", tag_base: "/subjects//" } }
+        assert:
+          - table("option").where("option_name", "permalink_structure").first().option_value == "/blog/%postname%"
+          - table("option").where("option_name", "tag_base").first().option_value == "/subjects/"
+
+  custom-without-tag:
+    steps:
+      - step: A custom structure needs a %tag%
+        do: { action: settings_permalink_save, args: { selection: custom, permalink_structure: "blog/", category_base: "", tag_base: "" } }
+        fails: "A structure tag is required when using custom permalinks"
+
+  unchanged-permalinks:
+    steps:
+      - step: Saving Plain with empty bases (as stored) leaves the rewrite rules alone
+        do: { action: settings_permalink_save, args: { selection: "", permalink_structure: "", category_base: "", tag_base: "" } }
+        assert:
+          - 'table("option").where("option_name", "rewrite_rules").first().option_value != ""'
+          - table("option").where("option_name", "permalink_structure").first().option_value == ""
+
+  privacy:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: *admin_caps }
+    clock: 2026-12-08T04:00:00Z
+    steps:
+      - step: Demo makes Sample Page the privacy policy page
+        do: { action: settings_privacy_set_page, args: { page_id: 2 } }
+        assert:
+          - table("option").where("option_name", "wp_page_for_privacy_policy").first().option_value == "2"
+          - result.message.contains("Privacy Policy page")
+        what_if: [published-post-refused]
+      - step: Demo removes it
+        do: { action: settings_privacy_set_page, args: { page_id: 0 } }
+        assert:
+          - table("option").where("option_name", "wp_page_for_privacy_policy").first().option_value == "0"
+          - result.message == "Privacy Policy page removed."
+      - step: Demo creates a new privacy policy page
+        do: { action: settings_privacy_create_page, args: {} }
+        assert:
+          - table("post").get(result.id).post_type == "page"
+          - table("post").get(result.id).post_status == "draft"
+          - table("post").get(result.id).post_title == "Privacy Policy"
+          - table("post").get(result.id).post_author == 1
+          - table("option").where("option_name", "wp_page_for_privacy_policy").first().option_value == `${result.id}`
+
+  published-post-refused:
+    steps:
+      - step: A post (not a page) can't be the privacy policy page
+        do: { action: settings_privacy_set_page, args: { page_id: 10 } }
+        fails: "Invalid page"

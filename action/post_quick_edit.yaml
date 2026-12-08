@@ -1,0 +1,109 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Quick Edit on the Posts list (wp_ajax_inline_save): content and excerpt untouched; a draft's
+# slug is made unique as if published. Only id is required; a param left out keeps the stored
+# value. Spec: notes/quick-edit.md.
+# Pages (chunk 02, page-quick-edit.md): post_parent, menu_order, page_template with the editor's
+# rules; ping_status always written closed (as WordPress); categories, tags, sticky ignored.
+kind: script
+label: Quick Edit
+atomic: true
+params:
+  id: { type: int, label: Post }
+  post_title: { type: string, label: Title, required: false }
+  post_name: { type: string, label: Slug, required: false }
+  date: { type: string, label: "Date (YYYY-MM-DD HH:MM:SS)", required: false }
+  post_author: { type: int, label: Author, required: false }
+  post_password: { type: string, label: Password, required: false }
+  private: { type: bool, label: Private, required: false }
+  category_ids: { type: string, label: "Category ids, comma-separated", required: false }
+  tags: { type: string, label: "Tags, comma-separated", required: false }
+  allow_comments: { type: bool, label: Allow comments, required: false }
+  allow_pings: { type: bool, label: Allow pings, required: false }
+  post_status: { type: string, label: Status, required: false }
+  sticky: { type: bool, label: Sticky, required: false }
+  post_parent: { type: int, label: "Parent page (0 = none)", required: false }
+  menu_order: { type: int, label: Order, required: false }
+  page_template: { type: string, label: "Template (default, page-no-title)", required: false }
+returns:
+  id: { type: int }
+  post_status: { type: string }
+  post_name: { type: string }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock") };
+  let id = parse_int(`${args.id}`);
+  let p = db.post.get(id);
+  if p == () || !["post", "page"].contains(p.post_type) || p.post_status == "trash" { fail("Sorry, you are not allowed to edit this item."); }
+  let may_edit = wp::can_edit_post(who.caps, who.me, p, "", db.option);
+  if !may_edit { fail(if p.post_type == "page" { "Sorry, you are not allowed to edit this page." } else { "Sorry, you are not allowed to edit this post." }); }
+  let uid = who.me;
+  // chunk 08 (post-lock.md): someone else holds the edit lock
+  db.user = table("user");
+  let holder = wp::lock_holder(db, id, uid);
+  if holder != () {
+    fail(`Saving is disabled: ${wp::user_name(db, holder)} is currently editing this ${if p.post_type == "page" { "page" } else { "post" }}.`);
+  }
+  let ctx = wp::post_ctx(db, uid);
+  let changes = #{};
+  if args.post_title != () { changes.post_title = args.post_title; }
+  if args.post_author != () {
+    let a = parse_int(`${args.post_author}`);
+    if a != (p.post_author ?? 0) && !wp::can(who.caps, wp::type_cap(p.post_type, "edit_others_posts")) {
+      fail("Sorry, you are not allowed to edit posts as this user.");
+    }
+    changes.post_author = a;
+  }
+  let status = args.post_status ?? p.post_status;
+  if args["private"] == true { status = "private"; }
+  else if args["private"] == false && status == "private" && args.post_status == () { status = "publish"; }
+  status = wp::save_status(who.caps, p.post_type, status, p.post_status, may_edit);
+  changes.post_status = status;
+  let password = if args.post_password != () { args.post_password } else { wp::text(p.post_password) };
+  if status == "private" { password = ""; }
+  changes.post_password = password;
+  let is_page = p.post_type == "page";
+  let sticky = if is_page || !(wp::can(who.caps, "edit_others_posts") && wp::can(who.caps, "publish_posts")) { () } else { args.sticky };
+  if !is_page && (status == "private" || password != "") { if sticky != () || wp::is_sticky(db, id) { sticky = false; } }
+  changes.sticky = sticky;
+  if args.allow_comments != () { changes.comment_status = if args.allow_comments { "open" } else { "closed" }; }
+  if is_page {
+    changes.ping_status = "closed";
+    if args.post_parent != () {
+      let parent = parse_int(`${args.post_parent}`);
+      if parent < 0 { parent = 0; }
+      wp::check_page_parent(db, id, parent);
+      changes.post_parent = parent;
+    }
+    if args.menu_order != () { changes.menu_order = parse_int(`${args.menu_order}`); }
+    if args.page_template != () && `${args.page_template}` != "" {
+      wp::check_page_template(args.page_template);
+      changes.page_template = `${args.page_template}`;
+    }
+  } else {
+    if args.allow_pings != () { changes.ping_status = if args.allow_pings { "open" } else { "closed" }; }
+    if args.category_ids != () { changes.category_ids = wp::parse_ids(args.category_ids); }
+    if args.tags != () { changes.tags = args.tags; }
+  }
+  if args.post_name != () {
+    changes.post_name = args.post_name;
+    if (p.post_status == "draft" || p.post_status == "pending") && args.post_name != "" { changes.unique_as = "publish"; }
+  }
+  let d = `${args.date ?? ""}`;
+  d.trim();
+  if d != "" && d != p.post_date {
+    let local = wp::parse_local(d);
+    if local == () { fail("Invalid date."); }
+    if local != p.post_date {
+      changes.date_set = true;
+      changes.post_date = local;
+      ctx.date_gmt = wp::local_to_gmt(local, ctx.tz, table("site_clock", #{ local: local }));
+    }
+  }
+  let r = wp::write_post(db, id, changes, ctx);
+  wp::save_revision(db, id, uid);
+  wp::set_lock(db, id, uid);
+  #{ id: r.id, post_status: r.post_status, post_name: r.post_name }

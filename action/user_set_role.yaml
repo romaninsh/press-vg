@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Users list "Change role to…" (users.php promote + WP_User::set_role). Your own id: no role is
+# refused for the whole call before anything is written; a role without promote_users leaves
+# yours as it is (own_role_kept). Changed people are signed out so the new capabilities apply.
+# Spec: agents/chunks/05-users/notes/change-role.md.
+kind: script
+label: Change role
+params:
+  ids: { type: string, label: "User ids, comma-separated" }
+  role: { type: string, label: "Role (empty = no role for this site)", required: false }
+returns:
+  changed: { type: int }
+  own_role_kept: { type: bool }
+body: |
+  import "wp" as wp;
+  import "wp_user" as wu;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "promote_users") { fail("Sorry, you are not allowed to edit this user."); }
+  let meta = table("usermeta");
+  let options = table("option");
+  let users = table("user");
+  let role = wu::t(args.role);
+  if role == "none" { role = ""; }
+  if role != "" { wu::check_role(options, role); }
+  let ids = wp::parse_ids(args.ids);
+  if ids.contains(who.me) && role == "" && !who.desktop { fail("Sorry, you cannot remove your own role."); }
+  // does the new role keep promote_users? (your own role is changed only then: nothing to do)
+  let keeps = false;
+  for p in wp::role_defs(options) {
+    if p[0] == role && type_of(p[1].capabilities) == "map" && p[1].capabilities["promote_users"] == true { keeps = true; }
+  }
+  let own_kept = ids.contains(who.me) && !who.desktop && !keeps;
+  // atomic: every ticked person changes or none does; sessions end after the commit
+  // (session.end_all can't run inside a transaction).
+  let changed = atomic {
+    let done = [];
+    for id in ids {
+      if users.get(id) == () { continue; }
+      if id == who.me && !who.desktop { continue; }
+      if wp::set_role(meta, options, id, role) { done.push(id); }
+    }
+    done
+  };
+  // refused only while the desktop simulates someone (and in scenario tests): nothing to end
+  for id in changed {
+    try { session.end_all(id); } catch (e) { if !`${e}`.contains("assumes a session") { throw e; } }
+  }
+  #{ changed: changed.len(), own_role_kept: own_kept }

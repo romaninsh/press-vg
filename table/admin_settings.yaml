@@ -1,0 +1,123 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The seven Settings screens of the web admin (chunk 06, notes/settings-*.md): one row, id 1,
+# a column per option the screens show, pivoted from wp_options. Only named options: never
+# salts, keys, cron, rewrite_rules or mailserver_pass. Values are WordPress's text.
+# offset_minutes: the effective UTC offset (a named zone through MySQL's CONVERT_TZ, else
+# gmt_offset hours); local_now / utc_now for "Universal time is …".
+# Rule: without manage_options, no rows.
+datasource: wp
+title: Settings
+id_column: id
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: blogname, label: Site Title, type: string, flags: [title] }
+  - { name: blogdescription, type: string }
+  - { name: site_icon, type: string }
+  - { name: siteurl, type: string }
+  - { name: home, type: string }
+  - { name: admin_email, type: string }
+  - { name: new_admin_email, type: string }
+  - { name: users_can_register, type: string }
+  - { name: default_role, type: string }
+  - { name: WPLANG, type: string }
+  - { name: timezone_string, type: string }
+  - { name: gmt_offset, type: string }
+  - { name: date_format, type: string }
+  - { name: time_format, type: string }
+  - { name: start_of_week, type: string }
+  - { name: offset_minutes, type: int }
+  - { name: local_now, type: string }
+  - { name: utc_now, type: string }
+  - { name: default_category, type: string }
+  - { name: default_post_format, type: string }
+  - { name: default_email_category, type: string }
+  - { name: mailserver_url, type: string }
+  - { name: mailserver_port, type: string }
+  - { name: mailserver_login, type: string }
+  - { name: ping_sites, type: string }
+  - { name: show_on_front, type: string }
+  - { name: page_on_front, type: string }
+  - { name: page_for_posts, type: string }
+  - { name: posts_per_page, type: string }
+  - { name: posts_per_rss, type: string }
+  - { name: rss_use_excerpt, type: string }
+  - { name: blog_public, type: string }
+  - { name: default_pingback_flag, type: string }
+  - { name: default_ping_status, type: string }
+  - { name: default_comment_status, type: string }
+  - { name: require_name_email, type: string }
+  - { name: comment_registration, type: string }
+  - { name: close_comments_for_old_posts, type: string }
+  - { name: close_comments_days_old, type: string }
+  - { name: show_comments_cookies_opt_in, type: string }
+  - { name: thread_comments, type: string }
+  - { name: thread_comments_depth, type: string }
+  - { name: page_comments, type: string }
+  - { name: comments_per_page, type: string }
+  - { name: default_comments_page, type: string }
+  - { name: comment_order, type: string }
+  - { name: comments_notify, type: string }
+  - { name: moderation_notify, type: string }
+  - { name: wp_notes_notify, type: string }
+  - { name: comment_moderation, type: string }
+  - { name: comment_previously_approved, type: string }
+  - { name: comment_max_links, type: string }
+  - { name: moderation_keys, type: string }
+  - { name: disallowed_keys, type: string }
+  - { name: show_avatars, type: string }
+  - { name: avatar_rating, type: string }
+  - { name: avatar_default, type: string }
+  - { name: thumbnail_size_w, type: string }
+  - { name: thumbnail_size_h, type: string }
+  - { name: thumbnail_crop, type: string }
+  - { name: medium_size_w, type: string }
+  - { name: medium_size_h, type: string }
+  - { name: large_size_w, type: string }
+  - { name: large_size_h, type: string }
+  - { name: uploads_use_yearmonth_folders, type: string }
+  - { name: permalink_structure, type: string }
+  - { name: category_base, type: string }
+  - { name: tag_base, type: string }
+  - { name: wp_page_for_privacy_policy, type: string }
+  - { name: privacy_page_status, type: string }
+  - { name: privacy_page_title, type: string }
+invariants:
+  id:
+    script: |
+      let c = session.caps ?? "";
+      if !(c.contains(",manage_options,") || c.contains(",*,")) {
+        table.where("id", 0);
+      }
+mysql:
+  rhai: |
+    let names = ["blogname", "blogdescription", "site_icon", "siteurl", "home", "admin_email",
+      "new_admin_email", "users_can_register", "default_role", "WPLANG", "timezone_string", "gmt_offset",
+      "date_format", "time_format", "start_of_week", "default_category", "default_post_format",
+      "default_email_category", "mailserver_url", "mailserver_port", "mailserver_login", "ping_sites",
+      "show_on_front", "page_on_front", "page_for_posts", "posts_per_page", "posts_per_rss",
+      "rss_use_excerpt", "blog_public", "default_pingback_flag", "default_ping_status",
+      "default_comment_status", "require_name_email", "comment_registration",
+      "close_comments_for_old_posts", "close_comments_days_old", "show_comments_cookies_opt_in",
+      "thread_comments", "thread_comments_depth", "page_comments", "comments_per_page",
+      "default_comments_page", "comment_order", "comments_notify", "moderation_notify",
+      "wp_notes_notify", "comment_moderation", "comment_previously_approved", "comment_max_links",
+      "moderation_keys", "disallowed_keys", "show_avatars", "avatar_rating", "avatar_default",
+      "thumbnail_size_w", "thumbnail_size_h", "thumbnail_crop", "medium_size_w", "medium_size_h",
+      "large_size_w", "large_size_h", "uploads_use_yearmonth_folders", "permalink_structure",
+      "category_base", "tag_base", "wp_page_for_privacy_policy"];
+    let opt = |n| `COALESCE(MAX(CASE WHEN option_name = '${n}' THEN option_value END), '')`;
+    let tz = opt.call("timezone_string");
+    let off = `(CASE WHEN ${tz} <> '' THEN COALESCE(TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', ${tz})), 0) ELSE ROUND(CAST(COALESCE(NULLIF(${opt.call("gmt_offset")}, ''), '0') AS DECIMAL(6,2)) * 60) END)`;
+    let privacy = opt.call("wp_page_for_privacy_policy");
+    let q = sql::select()
+        .from("wp_options")
+        .expression(sql::expr("1").alias("id"));
+    for n in names { q = q.expression(sql::expr(opt.call(n)).alias(n)); }
+    let quoted = [];
+    for n in names { quoted.push(`'${n}'`); }
+    q.expression(sql::expr(`CAST(${off} AS SIGNED)`).alias("offset_minutes"))
+     .expression(sql::expr(`DATE_FORMAT(UTC_TIMESTAMP() + INTERVAL ${off} MINUTE, '%Y-%m-%d %H:%i:%s')`).alias("local_now"))
+     .expression(sql::expr("DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%d %H:%i:%s')").alias("utc_now"))
+     .expression(sql::expr(`COALESCE((SELECT p.post_status FROM wp_posts p WHERE p.ID = ${privacy} AND ${privacy} <> '0' AND ${privacy} <> ''), '')`).alias("privacy_page_status"))
+     .expression(sql::expr(`COALESCE((SELECT p.post_title FROM wp_posts p WHERE p.ID = ${privacy} AND ${privacy} <> '0' AND ${privacy} <> ''), '')`).alias("privacy_page_title"))
+     .where(sql::expr(`option_name IN (${quoted.reduce(|s, x| if s == "" { x } else { s + ", " + x }, "")})`))

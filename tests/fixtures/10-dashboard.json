@@ -1,0 +1,22 @@
+{
+  "admin_identity": [
+    {"ID": 1, "user_login": "demo", "user_email": "demo@example.com", "display_name": "demo", "user_status": 0},
+    {"ID": 2, "user_login": "maria", "user_email": "maria@example.com", "display_name": "Maria Lopez", "user_status": 0},
+    {"ID": 3, "user_login": "tom", "user_email": "tom@example.com", "display_name": "Tom Becker", "user_status": 0}
+  ],
+  "option": [
+    {"option_id": 1, "option_name": "admin_email", "option_value": "demo@example.com", "autoload": "on"}
+  ],
+  "user": [
+    {"ID": 1, "user_login": "demo", "user_nicename": "demo", "display_name": "demo", "user_email": "demo@example.com", "user_status": 0},
+    {"ID": 2, "user_login": "maria", "user_nicename": "maria", "display_name": "Maria Lopez", "user_email": "maria@example.com", "user_status": 0},
+    {"ID": 3, "user_login": "tom", "user_nicename": "tom", "display_name": "Tom Becker", "user_email": "tom@example.com", "user_status": 0}
+  ],
+  "usermeta": [
+    {"umeta_id": 1, "user_id": 1, "meta_key": "show_welcome_panel", "meta_value": "1"},
+    {"umeta_id": 2, "user_id": 1, "meta_key": "metaboxhidden_dashboard", "meta_value": "a:1:{i:0;s:21:\"dashboard_site_health\";}"},
+    {"umeta_id": 3, "user_id": 1, "meta_key": "wp_capabilities", "meta_value": "a:1:{s:13:\"administrator\";b:1;}"},
+    {"umeta_id": 4, "user_id": 2, "meta_key": "wp_capabilities", "meta_value": "a:1:{s:6:\"editor\";b:1;}"},
+    {"umeta_id": 5, "user_id": 3, "meta_key": "wp_capabilities", "meta_value": "a:1:{s:13:\"administrator\";b:1;}"}
+  ]
+}

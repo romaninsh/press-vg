@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Publishes a scheduled post whose time has come (check_and_publish_future_post +
+# wp_publish_post), via wp::publish_due. Run by workflow/publish_scheduled.yaml over the
+# admin_post_due query table; the desktop Posts page has the same as a row action.
+# Spec: notes/scheduled-publish.md.
+kind: script
+table: admin_post_due
+label: Publish scheduled post
+atomic: true
+returns:
+  published: { type: bool }
+body: |
+  import "wp" as wp;
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), option: table("option") };
+  #{ published: wp::publish_due(db, parse_int(`${row.ID}`)) }

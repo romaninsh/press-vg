@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Permalink Settings: Save Changes (options-permalink.php). The structure is a preset or the
+# custom text: `#` removed, a leading `/`, repeated `/` collapsed, and it needs a %tag%. The
+# bases get the same shape. Each is written only when it changed; any change clears
+# rewrite_rules for WordPress to rebuild. No .htaccess (the copy serves no PHP).
+# Spec: agents/chunks/06-settings/notes/settings-permalinks.md.
+kind: script
+label: Save Permalink Settings
+atomic: true
+params:
+  selection: { type: string, label: "Common setting (structure, '' = Plain, custom)", required: false }
+  permalink_structure: { type: string, label: Custom Structure, required: false }
+  category_base: { type: string, label: Category base, required: false }
+  tag_base: { type: string, label: Tag base, required: false }
+returns:
+  saved: { type: bool }
+  permalink_structure: { type: string }
+body: |
+  import "wp" as wp;
+  import "wp_user" as wu;
+  import "wp_options" as wo;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  wo::require_manage_options(who.caps);
+  let options = table("option");
+  // # removed, a leading /, // collapsed, then sanitize_url without http://
+  let shape = |v| {
+    let s = wu::t(v);
+    s.trim();
+    if s == "" { return ""; }
+    s.replace("#", "");
+    if !s.starts_with("/") { s = "/" + s; }
+    while s.contains("//") { s.replace("//", "/"); }
+    s = wu::sanitize_url(s);
+    s.replace("http://", "");
+    s
+  };
+  let sel = wu::t(args.selection);
+  let structure = shape.call(if sel == "custom" { args.permalink_structure } else { sel });
+  if structure != "" {
+    // a structure tag: %…% with no / or % inside
+    let ok = false;
+    let parts = structure.split("%");
+    for i in 1..parts.len() - 1 { if i % 2 == 1 && parts[i] != "" && !parts[i].contains("/") { ok = true; } }
+    if !ok { fail("A structure tag is required when using custom permalinks."); }
+  }
+  let cat = shape.call(args.category_base);
+  let tag = shape.call(args.tag_base);
+  let changed = false;
+  if wo::set(options, "permalink_structure", structure) { changed = true; }
+  if wo::set(options, "category_base", cat) { changed = true; }
+  if wo::set(options, "tag_base", tag) { changed = true; }
+  if changed { wo::clear_rewrite_rules(options); }
+  #{ saved: true, permalink_structure: structure }

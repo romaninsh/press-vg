@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Restore This Revision / Restore This Autosave (wp_restore_post_revision): the revision's
+# title, content and excerpt go back onto the post (status, slug, date and terms untouched),
+# _edit_last is the restorer, footnotes meta copied back, and the change adds a revision.
+# Refused when someone else holds the post's edit lock (WordPress ignores the click silently).
+# Spec: agents/chunks/08-revisions/notes/compare-screen.md.
+kind: script
+label: Restore This Revision
+atomic: true
+params:
+  revision_id: { type: int, label: Revision }
+returns:
+  post_id: { type: int }
+  post_type: { type: string }
+  restored_from: { type: string }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock"), user: table("user") };
+  let rid = parse_int(`${args.revision_id}`);
+  let rev = db.post.get(rid);
+  if rev == () || rev.post_type != "revision" { fail("Invalid revision."); }
+  let pid = rev.post_parent ?? 0;
+  let p = db.post.get(pid);
+  if p == () { fail("Invalid post."); }
+  let is_page = p.post_type == "page";
+  if !wp::can_edit_post(who.caps, who.me, p, "", db.option) {
+    fail(if is_page { "Sorry, you are not allowed to edit this page." } else { "Sorry, you are not allowed to edit this post." });
+  }
+  if p.post_status == "trash" { fail("You cannot edit this item because it is in the Trash. Please restore it and try again."); }
+  let uid = who.me;
+  let holder = wp::lock_holder(db, pid, uid);
+  if holder != () {
+    fail(`${wp::user_name(db, holder)} is currently editing this ${if is_page { "page" } else { "post" }}.`);
+  }
+  if wp::revisions_to_keep() == 0 && !wp::is_autosave_of(rev, pid) { fail("Revisions are disabled."); }
+  let fields = #{ post_title: wp::text(rev.post_title), post_content: wp::text(rev.post_content),
+                  post_excerpt: wp::text(rev.post_excerpt) };
+  let ctx = wp::post_ctx(db, uid);
+  if p.post_type == "post" || p.post_type == "page" {
+    wp::write_post(db, pid, fields, ctx);
+  } else {
+    let patch = fields;
+    let m = wp::modified_now(ctx.tz, ctx.clock);
+    patch.post_modified = m.post_modified;
+    patch.post_modified_gmt = m.post_modified_gmt;
+    db.post.patch(pid, patch);
+    wp::set_post_meta(db, pid, "_edit_last", `${uid}`);
+  }
+  // wp_restore_post_revision_meta: the post's footnotes replaced by the revision's
+  wp::delete_post_meta(db, pid, "footnotes");
+  for m in db.meta.where("post_id", rid).where("meta_key", "footnotes").list() {
+    db.meta.insert(#{ post_id: pid, meta_key: "footnotes", meta_value: m.meta_value });
+  }
+  wp::save_revision(db, pid, uid);
+  #{ post_id: pid, post_type: wp::text(p.post_type), restored_from: wp::db_date(rev.post_modified) }

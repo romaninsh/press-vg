@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The site options every signed-in person's screens need (one row). Only named options:
+# wp_options also holds salts and keys, which must never reach a client. default_category is
+# the category's term_taxonomy_id (the option stores its term_id). No rule: every role reads it
+# (chunk 06 settings-common.md); the full settings are admin_settings (manage_options).
+# offset_minutes: the effective UTC offset (a named zone through MySQL's CONVERT_TZ, else the
+# gmt_offset hours), the one place the time-zone rule lives for the web app.
+datasource: wp
+title: Site
+id_column: id
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: blogname, label: Site title, type: string, flags: [title] }
+  - { name: blogdescription, label: Tagline, type: string }
+  - { name: siteurl, label: Site address, type: string }
+  - { name: home, label: Home, type: string }
+  - { name: permalink_structure, type: string }
+  - { name: category_base, type: string }
+  - { name: tag_base, type: string }
+  - { name: date_format, type: string }
+  - { name: time_format, type: string }
+  - { name: start_of_week, type: string }
+  - { name: timezone_string, type: string }
+  - { name: gmt_offset, type: string }
+  - { name: offset_minutes, type: int }
+  - { name: show_on_front, type: string }
+  - { name: page_on_front, type: int }
+  - { name: page_for_posts, type: int }
+  - { name: wp_page_for_privacy_policy, type: int }
+  - { name: posts_per_page, type: int }
+  - { name: default_comment_status, type: string }
+  - { name: default_ping_status, type: string }
+  - { name: default_category, type: int }
+  - { name: site_logo, type: int }
+  - { name: site_icon, type: int }
+  - { name: stylesheet, type: string }
+mysql:
+  rhai: |
+    let opt = |n| `MAX(CASE WHEN option_name = '${n}' THEN option_value END)`;
+    let txt = |n, d| `COALESCE(${opt.call(n)}, '${d}')`;
+    let num = |n| `CAST(COALESCE(NULLIF(${opt.call(n)}, ''), '0') AS SIGNED)`;
+    let tz = txt.call("timezone_string", "");
+    let off = `(CASE WHEN ${tz} <> '' THEN COALESCE(TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', ${tz})), 0) ELSE ROUND(CAST(COALESCE(NULLIF(${opt.call("gmt_offset")}, ''), '0') AS DECIMAL(6,2)) * 60) END)`;
+    sql::select()
+        .from("wp_options")
+        .expression(sql::expr("1").alias("id"))
+        .expression(sql::expr(opt.call("blogname")).alias("blogname"))
+        .expression(sql::expr(txt.call("blogdescription", "")).alias("blogdescription"))
+        .expression(sql::expr(opt.call("siteurl")).alias("siteurl"))
+        .expression(sql::expr(opt.call("home")).alias("home"))
+        .expression(sql::expr(txt.call("permalink_structure", "")).alias("permalink_structure"))
+        .expression(sql::expr(txt.call("category_base", "")).alias("category_base"))
+        .expression(sql::expr(txt.call("tag_base", "")).alias("tag_base"))
+        .expression(sql::expr(txt.call("date_format", "F j, Y")).alias("date_format"))
+        .expression(sql::expr(txt.call("time_format", "g:i a")).alias("time_format"))
+        .expression(sql::expr(txt.call("start_of_week", "1")).alias("start_of_week"))
+        .expression(sql::expr(tz).alias("timezone_string"))
+        .expression(sql::expr(txt.call("gmt_offset", "")).alias("gmt_offset"))
+        .expression(sql::expr(`CAST(${off} AS SIGNED)`).alias("offset_minutes"))
+        .expression(sql::expr(txt.call("show_on_front", "posts")).alias("show_on_front"))
+        .expression(sql::expr(num.call("page_on_front")).alias("page_on_front"))
+        .expression(sql::expr(num.call("page_for_posts")).alias("page_for_posts"))
+        .expression(sql::expr(num.call("wp_page_for_privacy_policy")).alias("wp_page_for_privacy_policy"))
+        .expression(sql::expr(num.call("posts_per_page")).alias("posts_per_page"))
+        .expression(sql::expr(txt.call("default_comment_status", "open")).alias("default_comment_status"))
+        .expression(sql::expr(txt.call("default_ping_status", "open")).alias("default_ping_status"))
+        .expression(sql::expr(num.call("site_logo")).alias("site_logo"))
+        .expression(sql::expr(num.call("site_icon")).alias("site_icon"))
+        .expression(sql::expr(txt.call("stylesheet", "")).alias("stylesheet"))
+        .expression(sql::expr(`CAST(COALESCE((SELECT tt.term_taxonomy_id FROM wp_term_taxonomy tt WHERE tt.taxonomy = 'category' AND tt.term_id = ${opt.call("default_category")}), 0) AS SIGNED)`).alias("default_category"))
+        .where(sql::expr("option_name IN ('blogname', 'blogdescription', 'siteurl', 'home', 'permalink_structure', 'category_base', 'tag_base', 'date_format', 'time_format', 'start_of_week', 'timezone_string', 'gmt_offset', 'show_on_front', 'page_on_front', 'page_for_posts', 'wp_page_for_privacy_policy', 'posts_per_page', 'default_comment_status', 'default_ping_status', 'default_category', 'site_logo', 'site_icon', 'stylesheet')"))

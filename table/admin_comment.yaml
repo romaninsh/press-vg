@@ -1,0 +1,88 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The web admin's Comments list: one row per wp_comments row except block-editor notes, with
+# the post it answers and the parent's author. Read-only; writes go through the comment_*
+# actions. Spec: agents/chunks/04-comments/notes/comments-list.md.
+# type_group: 'comment', 'pings' (pingback, trackback) or the type itself.
+# Dates are WordPress local time (comment_date) and GMT (comment_date_gmt), kept as text.
+datasource: wp
+title: Admin comment
+id_column: comment_ID
+columns:
+  - { name: comment_ID, type: int, flags: [id] }
+  - { name: comment_post_ID, label: Post, type: int }
+  - { name: comment_author, label: Author, type: string, flags: [title] }
+  - { name: comment_author_email, label: Email, type: string }
+  - { name: comment_author_url, label: URL, type: string }
+  - { name: comment_author_IP, label: IP, type: string }
+  - { name: comment_date, label: Submitted on, type: string }
+  - { name: comment_date_gmt, type: string }
+  - { name: comment_content, label: Comment, type: string }
+  - { name: comment_approved, label: Status, type: string }
+  - { name: comment_type, label: Type, type: string }
+  - { name: type_group, type: string }
+  - { name: comment_parent, type: int }
+  - { name: parent_author, type: string }
+  - { name: user_id, type: int }
+  - { name: post_title, label: In response to, type: string }
+  - { name: post_type, type: string }
+  - { name: post_status, type: string }
+  - { name: post_author, type: int }
+  - { name: post_has_password, type: int }
+  - { name: post_guid, type: string }
+  - { name: post_comment_count, type: int }
+  - { name: post_pending, type: int }
+  - { name: haystack, type: string }
+# Reads per role (chunk 05, roles-and-capabilities.md; class-wp-comments-list-table single_row):
+# no edit_posts -> no rows; people who can't edit others' posts see comments on their own posts
+# and on published posts without a password.
+invariants:
+  comment_ID:
+    script: |
+      let c = session.caps ?? "";
+      if !c.contains(",*,") && !(c.contains(",edit_others_posts,") && c.contains(",edit_others_pages,")) {
+        if !c.contains(",edit_posts,") {
+          table.where("comment_ID", 0);
+        } else {
+          table.where(|t| or(t.where("post_author", session.user_id),
+                             and(t.where("post_status", "in", ["publish", "inherit"]), t.where("post_has_password", 0))));
+        }
+      }
+mysql:
+  rhai: |
+    let inner = sql::select()
+        .from_as("wp_comments", "c")
+        .left_join("wp_posts", "p", sql::expr("p.ID = c.comment_post_ID"))
+        .left_join("wp_comments", "pc", sql::expr("pc.comment_ID = c.comment_parent AND c.comment_parent <> 0"))
+        .expression(sql::expr("c.comment_ID").alias("comment_ID"))
+        .expression(sql::expr("c.comment_post_ID").alias("comment_post_ID"))
+        .expression(sql::expr("c.comment_author").alias("comment_author"))
+        .expression(sql::expr("c.comment_author_email").alias("comment_author_email"))
+        .expression(sql::expr("c.comment_author_url").alias("comment_author_url"))
+        .expression(sql::expr("c.comment_author_IP").alias("comment_author_IP"))
+        .expression(sql::expr("DATE_FORMAT(c.comment_date, '%Y-%m-%d %H:%i:%s')").alias("comment_date"))
+        .expression(sql::expr("DATE_FORMAT(c.comment_date_gmt, '%Y-%m-%d %H:%i:%s')").alias("comment_date_gmt"))
+        .expression(sql::expr("c.comment_content").alias("comment_content"))
+        .expression(sql::expr("c.comment_approved").alias("comment_approved"))
+        .expression(sql::expr("c.comment_type").alias("comment_type"))
+        .expression(sql::expr("IF(c.comment_type IN ('pingback', 'trackback'), 'pings', c.comment_type)").alias("type_group"))
+        .expression(sql::expr("c.comment_parent").alias("comment_parent"))
+        .expression(sql::expr("COALESCE(pc.comment_author, '')").alias("parent_author"))
+        .expression(sql::expr("c.user_id").alias("user_id"))
+        .expression(sql::expr("COALESCE(p.post_title, '')").alias("post_title"))
+        .expression(sql::expr("COALESCE(p.post_type, '')").alias("post_type"))
+        .expression(sql::expr("COALESCE(p.post_status, '')").alias("post_status"))
+        .expression(sql::expr("CAST(COALESCE(p.post_author, 0) AS SIGNED)").alias("post_author"))
+        .expression(sql::expr("CAST(COALESCE(p.post_password, '') <> '' AS SIGNED)").alias("post_has_password"))
+        .expression(sql::expr("COALESCE(p.guid, '')").alias("post_guid"))
+        .expression(sql::expr("CAST(COALESCE(p.comment_count, 0) AS SIGNED)").alias("post_comment_count"))
+        .expression(sql::expr("CAST((SELECT COUNT(*) FROM wp_comments x WHERE x.comment_post_ID = c.comment_post_ID AND x.comment_approved = '0' AND x.comment_type <> 'note') AS SIGNED)").alias("post_pending"))
+        .expression(sql::expr("CONCAT_WS(' ', c.comment_author, c.comment_author_email, c.comment_author_url, c.comment_author_IP, c.comment_content)").alias("haystack"))
+        .where(sql::expr("c.comment_type <> 'note'"));
+    let q = sql::select().from_as(inner, "ac");
+    for c in ["comment_ID", "comment_post_ID", "comment_author", "comment_author_email", "comment_author_url",
+              "comment_author_IP", "comment_date", "comment_date_gmt", "comment_content", "comment_approved",
+              "comment_type", "type_group", "comment_parent", "parent_author", "user_id", "post_title",
+              "post_type", "post_status", "post_author", "post_has_password", "post_guid", "post_comment_count", "post_pending", "haystack"] {
+        q = q.field(c);
+    }
+    q

@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Comment meta
+body:
+  - kind: binder
+    name: commentmeta
+    observe: commentmeta
+    params:
+      columns:
+        meta_id: { label: "#", width: 60 }
+        comment_id: { label: "Comment #", width: 90 }
+        comment.comment_author: { label: Comment by }
+        meta_key: { label: Key, pin: true }
+        meta_value: { label: Value, width: 360 }
+      default_sort: { column: meta_id, direction: desc }

@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: wp
+title: Term meta
+table: wp_termmeta
+columns:
+  - { name: meta_id, label: "#", type: int, flags: [id, auto] }
+  - { name: term_id, label: Term, type: int, flags: [mandatory], references: term }
+  - { name: term.name, label: Term, type: string }
+  - { name: meta_key, label: Key, type: string, flags: [title, searchable] }
+  - { name: meta_value, label: Value, type: string, flags: [searchable] }

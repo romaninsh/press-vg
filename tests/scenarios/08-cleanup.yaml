@@ -1,0 +1,106 @@
+# Chunk 08: deleting a post for good (with its revisions), and the two cleanup workflows.
+# Spec: agents/chunks/08-revisions/notes/cleanup-workflow.md. Clock 2026-12-08T12:00:00Z.
+# The query tables cleanup_auto_draft and cleanup_trash are SQL: memory doesn't recompute them,
+# so each workflow step says with db.ensures what the database does (a row leaves the set
+# once its post/comment or its _wp_trash_meta_time row is gone).
+fixtures: 08-revisions
+vars:
+  trashed_post:   { record: post, id: 300 }
+  its_revision:   { record: post, id: 301 }
+  its_photo:      { record: post, id: 302 }
+  restored_post:  { record: post, id: 310 }
+  parent_page:    { record: post, id: 500 }
+  child_page:     { record: post, id: 501 }
+  old_auto_draft: { record: post, id: 200 }
+  new_auto_draft: { record: post, id: 201 }
+  spam_comment:   { record: comment, id: 410 }
+  reply_comment:  { record: comment, id: 411 }
+  category:       { record: term_taxonomy, id: 1 }
+  meta_300:       { vista: postmeta, where: { post_id: 300 } }
+  meta_310_trash: { vista: postmeta, where: { post_id: 310 } }
+  comments_300:   { vista: comment, where: { comment_post_ID: 300 } }
+  cmeta_400:      { vista: commentmeta, where: { comment_id: 400 } }
+  cmeta_410:      { vista: commentmeta, where: { comment_id: 410 } }
+  rel_300:        { vista: term_relationship, where: { object_id: 300 } }
+
+scenarios:
+  purge:
+    session: desktop
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: Deleting a post and a page for good takes their revisions, meta, comments and terms
+        do: { action: post_purge, args: { ids: "300,500" } }
+        assert:
+          - result.deleted == 2
+          - trashed_post == ()
+          - its_revision == ()
+          - meta_300.count() == 0
+          - comments_300.count() == 0
+          - cmeta_400.count() == 0
+          - rel_300.count() == 0
+          - category.count == 1
+          - its_photo != ()
+          - its_photo.post_parent == 0
+          - parent_page == ()
+          - child_page.post_parent == 0
+        what_if: [purge-skips-others]
+
+  purge-skips-others:
+    steps:
+      - step: An attachment and a published post are not the cleanup's to delete
+        do: { action: post_purge, args: { ids: "302,310" } }
+        assert:
+          - result.deleted == 0
+          - its_photo != ()
+          - restored_post != ()
+
+  auto-drafts:
+    session: desktop
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: The cleanup deletes the auto-draft older than 7 days and leaves the 5-day-old one
+        db: |
+          db.ensures("post", |row, id| {
+            for c in table("cleanup_auto_draft").list() {
+              if table("post").get(parse_int(`${c.ID}`)) == () { delete_raw("cleanup_auto_draft", c.ID); }
+            }
+          });
+        do: { workflow: cleanup_auto_drafts }
+        assert:
+          - result.processed == 1
+          - old_auto_draft == ()
+          - new_auto_draft != ()
+
+  trash:
+    session: desktop
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: The cleanup empties what has been in the Trash for 30 days
+        db: |
+          db.ensures("post", |row, id| {
+            for c in table("cleanup_trash").list() {
+              if c.kind == "post" && table("postmeta").where("post_id", c.object_id).where("meta_key", "_wp_trash_meta_time").count() == 0 { delete_raw("cleanup_trash", c.id); }
+            }
+          });
+          db.ensures("postmeta", |row, id| {
+            for c in table("cleanup_trash").list() {
+              if c.kind == "post" && table("postmeta").where("post_id", c.object_id).where("meta_key", "_wp_trash_meta_time").count() == 0 { delete_raw("cleanup_trash", c.id); }
+            }
+          });
+          db.ensures("commentmeta", |row, id| {
+            for c in table("cleanup_trash").list() {
+              if c.kind == "comment" && table("commentmeta").where("comment_id", c.object_id).where("meta_key", "_wp_trash_meta_time").count() == 0 { delete_raw("cleanup_trash", c.id); }
+            }
+          });
+        do: { workflow: cleanup_trash }
+        assert:
+          - result.processed == 3
+          - trashed_post == ()
+          - its_revision == ()
+          - restored_post != ()
+          - restored_post.post_status == "publish"
+          - meta_310_trash.count() == 0
+          - spam_comment == ()
+          - cmeta_410.count() == 0
+          - reply_comment.comment_parent == 0
+          - parent_page != ()

@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Post meta
+body:
+  - kind: binder
+    name: postmeta
+    observe: postmeta
+    params:
+      columns:
+        meta_id: { label: "#", width: 60 }
+        post.post_title: { label: Post }
+        meta_key: { label: Key, pin: true }
+        meta_value: { label: Value, width: 400 }
+      default_sort: { column: meta_id, direction: desc }

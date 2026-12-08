@@ -1,0 +1,146 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Turns a pending upload into an attachment, as media_handle_upload does: checks the bytes that
+# arrived, picks the folder (the post's month when uploading for a post, else this month), a
+# unique file name and slug, writes the file and its image sizes (media_process_file), then the
+# wp_posts row, _wp_attached_file and _wp_attachment_metadata. The staging row is deleted.
+# Spec: agents/chunks/03-media/notes/upload.md, storage.md.
+# File actions and the command can't run inside a transaction: the files are written first, then
+# the rows land together in one atomic block; if that fails, the files written are removed.
+kind: script
+label: Finish an upload
+params:
+  id: { type: string, label: Upload }
+returns:
+  attachment_id: { type: int }
+  title: { type: string }
+  url: { type: string }
+  path: { type: string }
+  thumb_path: { type: string }
+body: |
+  import "wp" as wp;
+  import "media" as media;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let staging = table("upload_staging");
+  let s = staging.where("id", args.id).first();
+  if s == () || s.user_id != who.me || s.state != "pending" { fail("No such upload"); }
+  if !wp::can(who.caps, "upload_files") { fail("Sorry, you are not allowed to upload files."); }
+  let head = staging.action("head", #{ id: args.id, column: "content" });
+  if head == () { fail("Nothing was uploaded yet"); }
+  if head.size != s.size { fail(`The upload is ${head.size} bytes, not ${s.size}`); }
+
+  let type = media::mime_for(s.name);
+  if type == () { fail("Sorry, you are not allowed to upload this file type."); }
+  let name = s.name;
+  let mime = type.mime;
+  let input = staging.action("save_to_file", #{ id: args.id, column: "content" });
+
+  // what the bytes are (images only); a mismatch is refused, another image type renames
+  let probe = #{ format: "", width: 0, height: 0, orientation: 0, magick: false };
+  if media::is_image_mime(mime) {
+    probe = actions.media_probe_file(#{ path: input });
+    let pm = media::probe_mime(probe.format);
+    if pm == () {
+      if probe.magick != false { fail("Sorry, this file type is not permitted for security reasons."); }
+    } else if pm != mime && !(["image/heic", "image/heif"].contains(pm) && ["image/heic", "image/heif"].contains(mime)) {
+      mime = pm;
+      name = media::base_of(name) + "." + media::ext_for_mime(pm);
+    }
+  }
+
+  let db = #{ post: table("post"), meta: table("postmeta"), option: table("option"), clock: table("site_clock") };
+  let tz = wp::site_tz(db);
+  let local_now = wp::now_local(tz, db.clock);
+  let gmt_now = wp::now_gmt();
+  let post_id = s.post_id ?? 0;
+  let when = local_now;
+  if post_id != 0 {
+    let p = db.post.get(post_id);
+    if p == () { fail("That post doesn't exist."); }
+    let pd = wp::db_date(p.post_date);
+    if p.post_type != "page" && !wp::is_zero_date(pd) && pd.sub_string(0, 4) != "0000" { when = pd; }
+  }
+  let dir = media::upload_dir(when, wp::option(db, "uploads_use_yearmonth_folders", "1") == "1");
+
+  // the file names already in that folder
+  let prefix = if dir == "" { "" } else { dir + "/" };
+  let existing = [];
+  for fid in table("upload_file").ids() {
+    let f = `${fid}`;
+    if f.starts_with(prefix) {
+      let rest = f.sub_string(prefix.len());
+      if !rest.contains("/") { existing.push(rest); }
+    }
+  }
+  let fname = media::unique_file_name(name, existing);
+  let ext = media::ext_of(fname);
+  let base = media::base_of(fname);
+
+  let opts = #{};
+  for n in media::size_option_names() { opts[n] = wp::option(db, n, ()); }
+  let sizable = media::is_image_mime(mime) && media::sizable_mime(mime) && probe.magick != false;
+  let plan = media::plan(base, ext, probe.width ?? 0, probe.height ?? 0, probe.orientation ?? 0,
+                         media::image_sizes(opts), sizable);
+  let rel = prefix + plan.full.file;
+  let siteurl = wp::option(db, "siteurl", "");
+  let title = media::title_from_name(s.name);
+  let slug = wp::unique_post_slug(db, wp::slugify(title), 0, "inherit", "attachment", post_id);
+
+  // 1. the files: data/uploads and upload_file (not yet linked to the attachment)
+  let res = actions.media_process_file(#{ input: input, dir: dir, plan: media::plan_json(plan), content_type: mime });
+  // file names come from the plan, size by size; the command reports what it wrote
+  let names = #{ full: plan.full.file };
+  if plan.original != () { names.original_image = plan.original.file; }
+  for sz in plan.sizes { names[sz.name] = sz.file; }
+  let written = [];
+  let bytes = #{};
+  for f in res.files {
+    if names[f.name] == () { continue; }
+    bytes[f.name] = f.bytes;
+    written.push(prefix + names[f.name]);
+  }
+  let meta_text = media::metadata_text(plan, dir, mime, bytes, media::is_image_mime(mime));
+
+  // 2. the rows, together; on failure the files go again
+  let aid = atomic {
+    let aid = parse_int(`${db.post.insert(#{
+      post_author: who.me, post_date: local_now, post_date_gmt: gmt_now,
+      post_modified: local_now, post_modified_gmt: gmt_now,
+      post_content: "", post_title: title, post_excerpt: "", post_status: "inherit",
+      comment_status: wp::option(db, "default_comment_status", "open"), ping_status: "closed",
+      post_password: "", post_name: slug, to_ping: "", pinged: "", post_content_filtered: "",
+      post_parent: post_id, guid: siteurl + "/wp-content/uploads/" + rel, menu_order: 0,
+      post_type: "attachment", post_mime_type: mime, comment_count: 0,
+    })}`);
+    wp::add_post_meta(db, aid, "_wp_attached_file", rel);
+    wp::add_post_meta(db, aid, "_wp_attachment_metadata", meta_text);
+    // the stored files: which attachment, and their width and height
+    let files = table("upload_file");
+    let dims = #{ full: [plan.full.w, plan.full.h] };
+    if plan.original != () { dims.original_image = [probe.width ?? 0, probe.height ?? 0]; }
+    for sz in plan.sizes { dims[sz.name] = [sz.w, sz.h]; }
+    for f in res.files {
+      if names[f.name] == () { continue; }
+      let fid = prefix + names[f.name];
+      if files.where("id", fid).first() == () { continue; }
+      let d = dims[f.name];
+      let p = #{ attachment_id: aid };
+      if media::is_image_mime(mime) && d != () && d[0] > 0 { p.width = d[0]; p.height = d[1]; }
+      files.patch(fid, p);
+    }
+    staging.delete(args.id);
+    aid
+  } rollback (e) {
+    let files = table("upload_file");
+    for fid in written { if files.where("id", fid).first() != () { files.delete(fid); } }
+    if written.len() > 0 { actions.media_remove_files(#{ files: media::json_texts(written) }); }
+  };
+
+  let thumb = rel;
+  for sz in plan.sizes { if sz.name == "thumbnail" && bytes.contains("thumbnail") { thumb = prefix + sz.file; } }
+  for sz in plan.sizes { if sz.name == "medium" && bytes.contains("medium") { thumb = prefix + sz.file; } }
+  // path / thumb_path: the copy's media route (a route id holds `~` for `/`, questions.md V1)
+  let route_rel = rel;
+  route_rel.replace("/", "~");
+  thumb.replace("/", "~");
+  #{ attachment_id: aid, title: title, url: siteurl + "/wp-content/uploads/" + rel,
+     path: "/wp-content/uploads/" + route_rel, thumb_path: "/wp-content/uploads/" + thumb }

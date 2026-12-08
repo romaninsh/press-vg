@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Password-protected posts and pages on the public site, without a cookie (chunk 07
+# notes/password-protected.md): the right password returns the content, the excerpt and the
+# approved comments; the page keeps the password for 10 days and tries it on other protected
+# posts. The password itself never leaves the database. Rate-limited against guessing.
+kind: script
+label: Enter
+rate_limit: { per_second: 0.2, burst: 5 }
+params:
+  post_id: { type: int, label: Post }
+  password: { type: string, label: Password, required: false }
+body: |
+  import "wp" as wp;
+  let pid = 0;
+  try { pid = parse_int(wp::text(args.post_id)); } catch { pid = 0; }
+  let p = if pid > 0 { table("post").get(pid) } else { () };
+  if p == () || !["post", "page"].contains(wp::text(p.post_type)) || wp::text(p.post_status) != "publish"
+     || wp::text(p.post_password) == "" {
+    fail("There is nothing to unlock.");
+  }
+  if wp::text(args.password) != wp::text(p.post_password) { fail("That password is incorrect."); }
+  let comments = [];
+  let author = p.post_author;
+  for c in table("comment").where("comment_post_ID", pid).where("comment_approved", "1")
+             .sort("comment_date", "asc").limit(500).list() {
+    let t = wp::text(c.comment_type);
+    if !["comment", "pingback", "trackback", ""].contains(t) { continue; }
+    comments.push(#{
+      id: c.comment_ID, comment_post_ID: c.comment_post_ID, comment_parent: c.comment_parent ?? 0,
+      comment_author: wp::text(c.comment_author), comment_author_url: wp::text(c.comment_author_url),
+      comment_date: wp::text(c.comment_date), comment_content: wp::text(c.comment_content), comment_type: t,
+      by_post_author: if (c.user_id ?? 0) != 0 && c.user_id == author { 1 } else { 0 },
+    });
+  }
+  #{ content: wp::text(p.post_content), excerpt: wp::text(p.post_excerpt), comments: comments }

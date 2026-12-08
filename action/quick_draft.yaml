@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Dashboard Quick Draft: a draft with a floating date, the default category and _edit_last,
+# inserted only when saved (no pre-created auto-draft). Spec: notes/dashboard.md.
+kind: script
+label: Save Draft
+atomic: true
+params:
+  post_title: { type: string, label: Title, required: false }
+  content: { type: string, label: Content, required: false }
+returns:
+  id: { type: int }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "edit_posts") { fail("Sorry, you are not allowed to edit posts."); }
+  let title = `${args.post_title ?? ""}`;
+  title.trim();
+  let content = `${args.content ?? ""}`;
+  content.trim();
+  if title == "" && content == "" { fail("Cannot create a draft post with empty title and content."); }
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock") };
+  let uid = who.me;
+  let ctx = wp::post_ctx(db, uid);
+  let id = wp::insert_auto_draft(db, uid, ctx);
+  wp::write_post(db, id, #{ post_status: "draft", post_title: title, post_content: wp::filter_content(content, who.caps) }, ctx);
+  // chunk 08: post-quickdraft-save runs edit_post (an update): the first revision and the lock
+  wp::save_revision(db, id, uid);
+  wp::set_lock(db, id, uid);
+  #{ id: id }

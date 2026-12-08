@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop confirmation before emptying Spam or Trash. Callers pass #{ title, text }.
+kind: confirm
+dialog:
+  title: "${row.title}"
+  description: "${row.text}"
+  confirm_label: Empty
+  cancel_label: Keep
+  confirm_style: danger
+  size: sm

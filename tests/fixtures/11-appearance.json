@@ -1,0 +1,233 @@
+{
+  "admin_identity": [
+    {
+      "ID": 1,
+      "user_login": "demo",
+      "user_email": "demo@example.com",
+      "display_name": "demo",
+      "user_status": 0
+    },
+    {
+      "ID": 2,
+      "user_login": "maria",
+      "user_email": "maria@example.com",
+      "display_name": "Maria Lopez",
+      "user_status": 0
+    }
+  ],
+  "option": [
+    {
+      "option_id": 1,
+      "option_name": "home",
+      "option_value": "http://localhost:8080",
+      "autoload": "on"
+    },
+    {
+      "option_id": 2,
+      "option_name": "gmt_offset",
+      "option_value": "0",
+      "autoload": "on"
+    },
+    {
+      "option_id": 3,
+      "option_name": "stylesheet",
+      "option_value": "twentytwentyfive",
+      "autoload": "on"
+    },
+    {
+      "option_id": 4,
+      "option_name": "blogname",
+      "option_value": "demo",
+      "autoload": "on"
+    },
+    {
+      "option_id": 5,
+      "option_name": "blogdescription",
+      "option_value": "",
+      "autoload": "on"
+    },
+    {
+      "option_id": 6,
+      "option_name": "site_icon",
+      "option_value": "0",
+      "autoload": "on"
+    },
+    {
+      "option_id": 7,
+      "option_name": "theme_mods_twentytwentyfive",
+      "option_value": "a:2:{s:18:\"custom_css_post_id\";i:-1;s:11:\"custom_logo\";i:40;}",
+      "autoload": "auto"
+    }
+  ],
+  "user": [
+    {
+      "ID": 1,
+      "user_login": "demo",
+      "user_nicename": "demo",
+      "display_name": "demo",
+      "user_email": "demo@example.com"
+    }
+  ],
+  "post": [
+    {
+      "ID": 6,
+      "post_type": "wp_global_styles",
+      "post_status": "publish",
+      "post_author": 1,
+      "post_title": "Custom Styles",
+      "post_name": "wp-global-styles-twentytwentyfive",
+      "post_content": "{\"version\": 3, \"isGlobalStylesUserThemeJSON\": true }",
+      "post_excerpt": "",
+      "post_parent": 0,
+      "comment_status": "closed",
+      "ping_status": "closed",
+      "guid": "http://localhost:8080/?p=6",
+      "post_date": "2026-12-08 02:29:59",
+      "post_date_gmt": "2026-12-08 02:29:59",
+      "post_modified": "2026-12-08 02:29:59",
+      "post_modified_gmt": "2026-12-08 02:29:59",
+      "post_password": "",
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "",
+      "menu_order": 0,
+      "comment_count": 0
+    },
+    {
+      "ID": 40,
+      "post_type": "attachment",
+      "post_status": "inherit",
+      "post_author": 1,
+      "post_title": "Test-03-photo",
+      "post_name": "test-03-photo",
+      "post_content": "",
+      "post_excerpt": "",
+      "post_parent": 0,
+      "comment_status": "open",
+      "ping_status": "closed",
+      "guid": "http://localhost:8080/wp-content/uploads/2026/12/Test-03-photo.jpg",
+      "post_date": "2026-12-08 02:40:00",
+      "post_date_gmt": "2026-12-08 02:40:00",
+      "post_modified": "2026-12-08 02:40:00",
+      "post_modified_gmt": "2026-12-08 02:40:00",
+      "post_password": "",
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "image/jpeg",
+      "menu_order": 0,
+      "comment_count": 0
+    },
+    {
+      "ID": 41,
+      "post_type": "attachment",
+      "post_status": "inherit",
+      "post_author": 1,
+      "post_title": "square",
+      "post_name": "square",
+      "post_content": "",
+      "post_excerpt": "",
+      "post_parent": 0,
+      "comment_status": "open",
+      "ping_status": "closed",
+      "guid": "http://localhost:8080/wp-content/uploads/2026/12/square.png",
+      "post_date": "2026-12-08 02:40:00",
+      "post_date_gmt": "2026-12-08 02:40:00",
+      "post_modified": "2026-12-08 02:40:00",
+      "post_modified_gmt": "2026-12-08 02:40:00",
+      "post_password": "",
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "image/png",
+      "menu_order": 0,
+      "comment_count": 0
+    },
+    {
+      "ID": 20,
+      "post_type": "post",
+      "post_status": "publish",
+      "post_author": 1,
+      "post_title": "Hello",
+      "post_name": "hello",
+      "post_content": "Hi",
+      "post_excerpt": "",
+      "post_parent": 0,
+      "comment_status": "open",
+      "ping_status": "open",
+      "guid": "http://localhost:8080/?p=20",
+      "post_date": "2026-12-01 09:00:00",
+      "post_date_gmt": "2026-12-01 09:00:00",
+      "post_modified": "2026-12-01 09:00:00",
+      "post_modified_gmt": "2026-12-01 09:00:00",
+      "post_password": "",
+      "to_ping": "",
+      "pinged": "",
+      "post_content_filtered": "",
+      "post_mime_type": "",
+      "menu_order": 0,
+      "comment_count": 0
+    }
+  ],
+  "postmeta": [
+    {
+      "meta_id": 1,
+      "post_id": 40,
+      "meta_key": "_wp_attachment_metadata",
+      "meta_value": "a:3:{s:5:\"width\";i:1600;s:6:\"height\";i:1200;s:4:\"file\";s:25:\"2026/12/Test-03-photo.jpg\";}"
+    },
+    {
+      "meta_id": 2,
+      "post_id": 41,
+      "meta_key": "_wp_attachment_metadata",
+      "meta_value": "a:3:{s:5:\"width\";i:512;s:6:\"height\";i:512;s:4:\"file\";s:18:\"2026/12/square.png\";}"
+    }
+  ],
+  "term": [
+    {
+      "term_id": 2,
+      "name": "twentytwentyfive",
+      "slug": "twentytwentyfive",
+      "term_group": 0
+    }
+  ],
+  "term_taxonomy": [
+    {
+      "term_taxonomy_id": 2,
+      "term_id": 2,
+      "taxonomy": "wp_theme",
+      "description": "",
+      "parent": 0,
+      "count": 1
+    }
+  ],
+  "term_relationship": [
+    {
+      "id": "6:2",
+      "object_id": 6,
+      "term_taxonomy_id": 2,
+      "term_order": 0
+    }
+  ],
+  "style_variation": [
+    {
+      "slug": "default",
+      "title": "Default",
+      "sort": 0,
+      "colors": "#FFFFFF,#111111,#FFEE58,#F6CFF4,#503AA8,#686868,#FBFAF3,#E8E8E8",
+      "heading_font": "Manrope",
+      "body_font": "Manrope",
+      "content": "{\"styles\":[],\"settings\":[],\"isGlobalStylesUserThemeJSON\":true,\"version\":3}"
+    },
+    {
+      "slug": "evening",
+      "title": "Evening",
+      "sort": 1,
+      "colors": "#1B1B1B,#F0F0F0,#786D0A,#442369,#D1D0EA,#CBCBCB,#353535,#FFFFFF33",
+      "heading_font": "Manrope",
+      "body_font": "Manrope",
+      "content": "{\"styles\":{\"color\":{\"text\":\"var(--wp--preset--color--accent-4)\"}},\"settings\":{\"color\":{\"palette\":{\"theme\":[{\"color\":\"#1B1B1B\",\"name\":\"Base\",\"slug\":\"base\"}]}}},\"isGlobalStylesUserThemeJSON\":true,\"version\":3}"
+    }
+  ]
+}

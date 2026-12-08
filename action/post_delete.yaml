@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Delete posts permanently (wp_delete_post): revisions, comments and their meta, postmeta,
+# term relationships (counts recounted), sticky flag, menu items; attachments and children move
+# to the post's parent. Only posts in the Trash, as the list offers it. Spec: notes/trash.md.
+# Pages too (chunk 02): sub-pages move up, front page / posts page / privacy settings reset.
+kind: script
+label: Delete Permanently
+atomic: true
+params:
+  ids: { type: string, label: "Post ids, comma-separated" }
+returns:
+  deleted: { type: int }
+body: |
+  import "wp" as wp;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  let ids = wp::parse_ids(args.ids);
+  if ids.len() == 0 { fail("Please select at least one item to perform this action on."); }
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock") };
+  wp::check_posts(db, who, ids, "delete", "Sorry, you are not allowed to delete this item.");
+  let done = 0;
+  for id in ids {
+    let p = db.post.get(id);
+    if p == () || !["post", "page"].contains(p.post_type) || p.post_status != "trash" { continue; }
+    if wp::delete_post(db, id) { done += 1; }
+  }
+  #{ deleted: done }

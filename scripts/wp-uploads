@@ -1,0 +1,182 @@
+#!/bin/sh
+# The uploads folder and ImageMagick, for the `uploads` cmd datasource (table `upload_run`).
+# Runs from the project root (in the `magick` composer service: /project). Answers one JSON
+# object on stdout; any refusal or failure goes to stderr with exit code 1.
+#
+#   wp-uploads probe   <input>                 format, mime, width, height, EXIF orientation
+#   wp-uploads process <input> <dir> <plan>    writes data/uploads/<dir>/<files> and a copy of each
+#                                              into the input's temp dir (for put_file)
+#   wp-uploads remove  <files-json>            deletes data/uploads/<relpath> for each one
+#
+# <input> must be a run's temp file (contains /vantage-run-, no ..). Nothing outside
+# data/uploads is written apart from the copies beside <input>; an existing file is never
+# overwritten. The plan comes from lib/media.rhai (`media::plan`):
+#   {"full":{"file","mode":"copy|scale|rotate","w","h"},"original":{"file"}|null,
+#    "sizes":[{"name","file","w","h","crop":[cw,ch,sx,sy]|null}]}
+# Spec: agents/chunks/03-media/notes/storage.md.
+set -eu
+
+ROOT=data/uploads
+
+die() { printf '%s\n' "$*" >&2; exit 1; }
+
+json_str() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
+
+have_magick() {
+  if command -v magick >/dev/null 2>&1; then IM=magick; return 0; fi
+  if command -v convert >/dev/null 2>&1; then IM=convert; return 0; fi
+  return 1
+}
+
+check_input() {
+  case "$1" in
+    *..*) die "not a run's temp file: $1" ;;
+    */vantage-run-*) ;;
+    *) die "not a run's temp file: $1" ;;
+  esac
+  [ -f "$1" ] || die "no such file: $1"
+}
+
+check_rel() {
+  case "$1" in
+    ""|/*|*..*|.*|*/.*) die "not an uploads path: $1" ;;
+  esac
+}
+
+check_name() {
+  case "$1" in
+    ""|*/*|.*|*..*) die "not a file name: $1" ;;
+  esac
+}
+
+op="${1:-}"
+case "$op" in
+probe)
+  input="${2:-}"
+  check_input "$input"
+  if have_magick; then
+    if [ "$IM" = magick ]; then ident="magick identify"; else ident="identify"; fi
+    out=$($ident -format '%m %w %h %[orientation]\n' "$input[0]" 2>/dev/null | head -n 1) || out=""
+    set -- $out
+    fmt="${1:-}"; w="${2:-0}"; h="${3:-0}"; orient="${4:-Undefined}"
+    case "$orient" in
+      TopLeft) o=1 ;; TopRight) o=2 ;; BottomRight) o=3 ;; BottomLeft) o=4 ;;
+      LeftTop) o=5 ;; RightTop) o=6 ;; RightBottom) o=7 ;; LeftBottom) o=8 ;; *) o=0 ;;
+    esac
+    magick_ok=true
+  elif command -v sips >/dev/null 2>&1; then
+    w=$(sips -g pixelWidth "$input" 2>/dev/null | awk '/pixelWidth/ {print $2}')
+    h=$(sips -g pixelHeight "$input" 2>/dev/null | awk '/pixelHeight/ {print $2}')
+    fmt=$(sips -g format "$input" 2>/dev/null | awk '/format/ {print toupper($2)}')
+    w="${w:-0}"; h="${h:-0}"; o=0; magick_ok=false
+  else
+    fmt=""; w=0; h=0; o=0; magick_ok=false
+  fi
+  case "$fmt" in
+    JPEG|JPG) mime=image/jpeg; fmt=JPEG ;;
+    PNG) mime=image/png ;;
+    GIF) mime=image/gif ;;
+    WEBP) mime=image/webp ;;
+    AVIF) mime=image/avif ;;
+    HEIC|HEIF) mime=image/heic ;;
+    ICO) mime=image/x-icon ;;
+    *) fmt=""; mime=""; w=0; h=0; o=0 ;;
+  esac
+  printf '{"id":"%s","format":"%s","mime":"%s","width":%s,"height":%s,"orientation":%s,"magick":%s,"runner":"%s"}\n' \
+    "$(json_str "$input")" "$fmt" "$mime" "$w" "$h" "$o" "$magick_ok" "$(uname -s)"
+  ;;
+
+process)
+  input="${2:-}"; dir="${3:-}"; plan="${4:-}"
+  check_input "$input"
+  case "$dir" in
+    "") target="$ROOT" ;;
+    [0-9][0-9][0-9][0-9]/[0-9][0-9]) target="$ROOT/$dir" ;;
+    *) die "not an uploads folder: $dir" ;;
+  esac
+  command -v jq >/dev/null 2>&1 || die "jq is missing"
+  printf '%s' "$plan" | jq -e . >/dev/null 2>&1 || die "the plan is not JSON"
+  tmpd=$(dirname "$input")
+  mkdir -p "$target"
+
+  # every target name first: refuse before writing anything
+  names=$(printf '%s' "$plan" | jq -r '[.full.file] + (if .original then [.original.file] else [] end) + [.sizes[]?.file] | .[]')
+  for n in $names; do
+    check_name "$n"
+    [ -e "$target/$n" ] && die "$dir/$n already exists"
+  done
+
+  written=""
+  cleanup() { for f in $written; do rm -f "$target/$f" "$tmpd/wpup-$f"; done; }
+  trap 'cleanup' EXIT
+
+  have_magick && im=1 || im=0
+  files=""
+  add() { # name file
+    cp "$target/$2" "$tmpd/wpup-$2"
+    b=$(wc -c < "$target/$2" | tr -d ' ')
+    item=$(printf '{"name":"%s","file":"%s","path":"%s","bytes":%s}' "$1" "$2" "$(json_str "$tmpd/wpup-$2")" "$b")
+    if [ -z "$files" ]; then files="$item"; else files="$files,$item"; fi
+  }
+
+  full=$(printf '%s' "$plan" | jq -r '.full.file')
+  mode=$(printf '%s' "$plan" | jq -r '.full.mode')
+  if [ "$mode" = copy ] || [ $im -eq 0 ]; then
+    cp "$input" "$target/$full"
+  else
+    fw=$(printf '%s' "$plan" | jq -r '.full.w'); fh=$(printf '%s' "$plan" | jq -r '.full.h')
+    if [ "$mode" = scale ]; then
+      $IM "$input[0]" -auto-orient -resize "${fw}x${fh}!" -quality 82 "$target/$full"
+    else
+      $IM "$input[0]" -auto-orient -quality 82 "$target/$full"
+    fi
+  fi
+  written="$full"
+  chmod 644 "$target/$full"
+  add full "$full"
+
+  orig=$(printf '%s' "$plan" | jq -r '.original.file // empty')
+  if [ -n "$orig" ] && [ $im -eq 1 ]; then
+    cp "$input" "$target/$orig"; chmod 644 "$target/$orig"
+    written="$written $orig"
+    add original_image "$orig"
+  fi
+
+  if [ $im -eq 1 ]; then
+    count=$(printf '%s' "$plan" | jq '.sizes | length')
+    i=0
+    while [ "$i" -lt "$count" ]; do
+      s=$(printf '%s' "$plan" | jq -c ".sizes[$i]")
+      sn=$(printf '%s' "$s" | jq -r '.name'); sf=$(printf '%s' "$s" | jq -r '.file')
+      sw=$(printf '%s' "$s" | jq -r '.w'); sh=$(printf '%s' "$s" | jq -r '.h')
+      crop=$(printf '%s' "$s" | jq -r 'if .crop then "\(.crop[0])x\(.crop[1])+\(.crop[2])+\(.crop[3])" else "" end')
+      if [ -n "$crop" ]; then
+        $IM "$input[0]" -auto-orient -crop "$crop" +repage -resize "${sw}x${sh}!" -quality 82 -strip "$target/$sf"
+      else
+        $IM "$input[0]" -auto-orient -resize "${sw}x${sh}!" -quality 82 -strip "$target/$sf"
+      fi
+      chmod 644 "$target/$sf"
+      written="$written $sf"
+      add "$sn" "$sf"
+      i=$((i + 1))
+    done
+  fi
+  trap - EXIT
+  printf '{"id":"%s","magick":%s,"runner":"%s","files":[%s]}\n' "$(json_str "$dir/$full")" "$([ $im -eq 1 ] && echo true || echo false)" "$(uname -s)" "$files"
+  ;;
+
+remove)
+  list="${2:-[]}"
+  command -v jq >/dev/null 2>&1 || die "jq is missing"
+  removed=0
+  for rel in $(printf '%s' "$list" | jq -r '.[]'); do check_rel "$rel"; done
+  for rel in $(printf '%s' "$list" | jq -r '.[]'); do
+    if [ -f "$ROOT/$rel" ]; then rm -f "$ROOT/$rel"; removed=$((removed + 1)); fi
+  done
+  printf '{"id":"remove","removed":%s}\n' "$removed"
+  ;;
+
+*)
+  die "usage: wp-uploads probe|process|remove ..."
+  ;;
+esac

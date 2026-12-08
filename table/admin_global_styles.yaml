@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The user's styles for the active theme (one row at most): the newest published
+# wp_global_styles post in the wp_theme term named by the `stylesheet` option, as WordPress's
+# WP_Theme_JSON_Resolver finds it. Served to the admin as `global_styles`.
+# Spec: agents/chunks/11-appearance/notes/style-variations.md.
+datasource: wp
+title: Global styles
+id_column: ID
+deny:
+  actions: [insert, update, delete, delete_all, import]
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: post_title, type: string, flags: [title] }
+  - { name: post_content, type: string }
+  - { name: post_modified, type: string }
+mysql:
+  rhai: |
+    let pick = "SELECT p2.ID FROM wp_posts p2 JOIN wp_term_relationships r ON r.object_id = p2.ID JOIN wp_term_taxonomy tt ON tt.term_taxonomy_id = r.term_taxonomy_id AND tt.taxonomy = 'wp_theme' JOIN wp_terms t ON t.term_id = tt.term_id WHERE p2.post_type = 'wp_global_styles' AND p2.post_status = 'publish' AND t.name = (SELECT o.option_value FROM wp_options o WHERE o.option_name = 'stylesheet' LIMIT 1) ORDER BY p2.post_date DESC, p2.ID DESC LIMIT 1";
+    sql::select()
+        .from_as("wp_posts", "p")
+        .expression(sql::expr("p.ID").alias("ID"))
+        .expression(sql::expr("p.post_title").alias("post_title"))
+        .expression(sql::expr("p.post_content").alias("post_content"))
+        .expression(sql::expr("DATE_FORMAT(p.post_modified, '%Y-%m-%d %H:%i:%s')").alias("post_modified"))
+        .where(sql::expr(`p.ID = (${pick})`))

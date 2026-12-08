@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One row per web sign-in. id is the SHA-256 of the token; only the session built-ins write it.
+datasource: local
+title: Session
+columns:
+  - { name: id, type: string, flags: [id] }
+  - { name: user_id, label: User, type: int, references: admin_identity }
+  - { name: user_login, label: Login, type: string }
+  - { name: display_name, label: Name, type: string, flags: [title] }
+  - { name: role, label: Role, type: string }
+  - { name: caps, label: Capabilities, type: string }
+  - { name: expires_at, label: Expires, type: string }

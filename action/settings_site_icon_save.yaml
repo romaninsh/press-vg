@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# General Settings > Site Icon: "Choose a Site Icon" / "Remove Site Icon" (option site_icon, an
+# attachment id; 0 = none). WordPress crops the image to 512x512 first; ours uses the image as it
+# is (no image editing, chunk 03 questions.md I-decisions). Waiting since chunk 06.
+kind: script
+label: Save Site Icon
+atomic: true
+params:
+  attachment_id: { type: int, label: "Image (attachment id, 0 to remove)" }
+returns:
+  site_icon: { type: int }
+body: |
+  import "wp" as wp;
+  import "wp_options" as wo;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  wo::require_manage_options(who.caps);
+  let id = parse_int(`${args.attachment_id ?? 0}`);
+  if id < 0 { id = 0; }
+  if id != 0 {
+    let a = table("post").get(id);
+    if a == () || a.post_type != "attachment" || !wp::text(a.post_mime_type).starts_with("image/") {
+      fail("The Site Icon must be an image.");
+    }
+  }
+  wo::set(table("option"), "site_icon", `${id}`);
+  #{ site_icon: id }

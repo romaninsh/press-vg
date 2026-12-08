@@ -1,0 +1,28 @@
+/* Design tokens for the public site (chunk 07 notes/look.md), written anew. */
+:root {
+  --base: #ffffff;
+  --contrast: #111111;
+  --accent-1: #ffee58;
+  --accent-2: #f6cff4;
+  --accent-3: #503aa8;
+  --accent-4: #686868;
+  --accent-5: #fbfaf3;
+  --accent-6: color-mix(in srgb, var(--contrast) 20%, transparent);
+  --hairline: color-mix(in srgb, var(--contrast) 20%, transparent);
+
+  --font-body: "Manrope", system-ui, sans-serif;
+  --font-mono: "Fira Code", ui-monospace, monospace;
+
+  --fs-small: 0.875rem;
+  --fs-medium: clamp(1rem, 1rem + ((1vw - 0.2rem) * 0.196), 1.125rem);
+  --fs-large: clamp(1.125rem, 1.125rem + ((1vw - 0.2rem) * 0.392), 1.375rem);
+  --fs-x-large: clamp(1.75rem, 1.75rem + ((1vw - 0.2rem) * 0.392), 2rem);
+  --fs-xx-large: clamp(2.15rem, 2.15rem + ((1vw - 0.2rem) * 1.333), 3rem);
+
+  --content: 645px;
+  --wide: 1340px;
+  --pad-x: clamp(30px, 5vw, 50px);
+  --gap-s: 1.2rem;
+  --gap-m: clamp(30px, 5vw, 50px);
+  --gap-l: clamp(30px, 7vw, 70px);
+}

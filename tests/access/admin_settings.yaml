@@ -1,0 +1,14 @@
+# Settings per role (chunk 06, settings-common.md): manage_options reads the one row,
+# everyone else reads nothing.
+app: admin
+table: admin_settings
+cases:
+  - name: administrators read the settings
+    as: admin.demo
+    list: { count: 1 }
+  - name: editors read no settings
+    as: editor.maria
+    list: { count: 0 }
+  - name: subscribers read no settings
+    as: subscriber.sam
+    list: { count: 0 }

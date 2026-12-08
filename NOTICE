@@ -1,0 +1,10 @@
+This project works on the database of a WordPress install and keeps WordPress's data formats so
+that both can read the same rows. WordPress's schema and data keep their licence (GPLv2 or later).
+
+tests/tt5-style-variations.sql and web/site/src/styles/variations.ts hold style data generated
+from the Twenty Twenty-Five theme (its style variations: colours, font choices, block styles), by
+tests/tt5-style-variations.php. Twenty Twenty-Five is (c) the WordPress team, licensed under the
+GNU General Public License v2 or later.
+
+The fonts bundled by the public site come from the @fontsource packages, each under the SIL Open
+Font License.

@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Appearance > Menus > Delete Menu: the wp_navigation post deleted for good with its revisions
+# and meta (wp_delete_post, as the Site Editor's delete does).
+# Spec: agents/chunks/09-menus/notes/menus-screen.md.
+kind: script
+label: Delete Menu
+atomic: true
+params:
+  id: { type: int, label: Menu }
+returns:
+  deleted: { type: bool }
+body: |
+  import "wp" as wp;
+  import "navigation" as nav;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  nav::require_theme_options(who.caps);
+  let db = #{ post: table("post"), meta: table("postmeta"), rel: table("term_relationship"),
+              tax: table("term_taxonomy"), term: table("term"), termmeta: table("termmeta"),
+              option: table("option"), comment: table("comment"), commentmeta: table("commentmeta"),
+              usermeta: table("usermeta"), clock: table("site_clock") };
+  let id = parse_int(`${args.id}`);
+  let p = db.post.get(id);
+  if p == () || p.post_type != "wp_navigation" { fail("Invalid menu."); }
+  wp::delete_post(db, id);
+  #{ deleted: true }

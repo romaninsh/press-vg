@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Scheduled posts whose time has come: the source of workflow/publish_scheduled.yaml. A query
+# table because a workflow's `where:` can't read the clock (FEEDBACK.md); MySQL compares the
+# GMT date with UTC_TIMESTAMP() on every poll. Chunk 02 adds pages.
+datasource: wp
+title: Scheduled post due
+id_column: ID
+columns:
+  - { name: ID, type: int, flags: [id] }
+  - { name: post_title, type: string, flags: [title] }
+  - { name: post_status, type: string }
+  - { name: post_date_gmt, type: string }
+mysql:
+  rhai: |
+    sql::select()
+        .from("wp_posts")
+        .expression(sql::expr("wp_posts.ID").alias("ID"))
+        .field("post_title")
+        .field("post_status")
+        .expression(sql::expr("DATE_FORMAT(post_date_gmt, '%Y-%m-%d %H:%i:%s')").alias("post_date_gmt"))
+        .where(sql::expr("post_type = 'post' AND post_status = 'future' AND post_date_gmt > '0000-00-00 00:00:00' AND post_date_gmt <= UTC_TIMESTAMP()"))

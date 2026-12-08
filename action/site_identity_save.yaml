@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Appearance > Site identity > Save Changes: Site Title and Tagline (stored HTML-escaped, as
+# sanitize_option does), the Logo (option site_logo; removing it also drops the theme's
+# custom_logo mod) and the Site Icon (option site_icon, a square image; 0 = none).
+# Spec: agents/chunks/11-appearance/notes/site-identity.md.
+kind: script
+label: Save Changes
+atomic: true
+params:
+  blogname: { type: string, label: Site Title, required: false }
+  blogdescription: { type: string, label: Tagline, required: false }
+  site_logo: { type: int, label: "Logo (attachment id, 0 = none)" }
+  site_icon: { type: int, label: "Site Icon (attachment id, 0 = none)" }
+returns:
+  saved: { type: bool }
+body: |
+  import "wp" as wp;
+  import "wp_options" as wo;
+  import "php_serialize" as php;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "manage_options") { fail("Sorry, you are not allowed to do that."); }
+  let options = table("option");
+  let posts = table("post");
+  let meta = table("postmeta");
+  let image_of = |id| {
+    let a = posts.get(id);
+    if a == () || a.post_type != "attachment" || !wp::text(a.post_mime_type).starts_with("image/") { () } else { a }
+  };
+  let logo = parse_int(`${args.site_logo ?? 0}`);
+  let icon = parse_int(`${args.site_icon ?? 0}`);
+  // checks first: nothing is written when one fails
+  if logo > 0 && image_of.call(logo) == () { fail("The logo must be an image from the Media Library."); }
+  if icon > 0 {
+    let square = false;
+    if image_of.call(icon) != () {
+      let m = meta.where("post_id", icon).where("meta_key", "_wp_attachment_metadata").first();
+      if m != () {
+        let md = ();
+        try { md = php::maybe_unserialize(m.meta_value); } catch { md = (); }
+        if type_of(md) == "map" && md.width != () && md.height != () && md.width == md.height && md.width > 0 { square = true; }
+      }
+    }
+    if !square {
+      fail("The Site Icon must be a square image. Choose or upload a square image, at least 512 by 512 pixels.");
+    }
+  }
+  if args.blogname != () { wo::set(options, "blogname", wo::esc_html(args.blogname)); }
+  if args.blogdescription != () { wo::set(options, "blogdescription", wo::esc_html(args.blogdescription)); }
+  if logo > 0 {
+    wo::set(options, "site_logo", `${logo}`);
+  } else {
+    wo::delete(options, "site_logo");
+    let stylesheet = wo::get(options, "stylesheet") ?? "twentytwentyfive";
+    let key = `theme_mods_${stylesheet}`;
+    let row = options.where("option_name", key).first();
+    if row != () && wp::text(row.option_value).starts_with("a:") {
+      let pairs = php::unserialize_pairs(row.option_value);
+      let kept = pairs.filter(|p| p[0] != "custom_logo");
+      if kept.len() != pairs.len() { options.patch(row.option_id, #{ option_value: php::serialize_pairs(kept) }); }
+    }
+  }
+  wo::set(options, "site_icon", `${if icon > 0 { icon } else { 0 }}`);
+  #{ saved: true }

@@ -1,0 +1,311 @@
+# Chunk 08: revision rows on save, the revisions limit, restore, autosave and the edit lock.
+# Spec: agents/chunks/08-revisions/notes/*.md. Clock 2026-12-08T12:00:00Z = unix 1796731200.
+fixtures: 08-revisions
+vars:
+  rev_post:       { record: post, id: 100 }
+  old_revision:   { record: post, id: 102 }
+  my_draft:       { record: post, id: 110 }
+  marias_post:    { record: post, id: 120 }
+  many_post:      { record: post, id: 140 }
+  rev_post_revs:  { vista: post, where: { post_parent: 100, post_type: revision } }
+  many_revs:      { vista: post, where: { post_parent: 140, post_type: revision } }
+  marias_autosave: { vista: post, where: { post_parent: 120, post_type: revision, post_name: 120-autosave-v1 } }
+  marias_lock:    { vista: postmeta, where: { post_id: 120, meta_key: _edit_lock } }
+  rev_post_last:  { vista: postmeta, where: { post_id: 100, meta_key: _edit_last } }
+  rev_post_lock:  { vista: postmeta, where: { post_id: 100, meta_key: _edit_lock } }
+  my_draft_revs: { vista: post, where: { post_parent: 110, post_type: revision } }
+  my_draft_last:  { vista: postmeta, where: { post_id: 110, meta_key: _edit_last } }
+  my_draft_lock:  { vista: postmeta, where: { post_id: 110, meta_key: _edit_lock } }
+
+scenarios:
+  saving:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: A save that changed nothing revisioned adds no revision
+        do: |
+          import "wp" as wp;
+          let db = #{ post: table("post"), meta: table("postmeta"), option: table("option"), user: table("user") };
+          let rid = wp::save_revision(db, 100, 1);
+          #{ saved: rid != () }
+        assert:
+          - result.saved == false
+          - rev_post_revs.count() == 2
+        what_if: [whitespace-only, auto-draft-skipped]
+      - step: The content changed, so the save adds one revision written as WordPress writes it
+        before: |
+          set(rev_post, #{ post_content: "Body two", post_modified: "2026-12-08 12:00:00", post_modified_gmt: "2026-12-08 12:00:00" });
+        do: |
+          import "wp" as wp;
+          let db = #{ post: table("post"), meta: table("postmeta"), option: table("option"), user: table("user") };
+          #{ rid: wp::save_revision(db, 100, 1) }
+        assert:
+          - rev_post_revs.count() == 3
+          - table("post").get(result.rid).post_name == "100-revision-v1"
+          - table("post").get(result.rid).post_type == "revision"
+          - table("post").get(result.rid).post_status == "inherit"
+          - table("post").get(result.rid).post_parent == 100
+          - table("post").get(result.rid).post_author == 1
+          - table("post").get(result.rid).post_content == "Body two"
+          - table("post").get(result.rid).post_title == "Revisions under test"
+          - table("post").get(result.rid).post_excerpt == ""
+          - table("post").get(result.rid).comment_status == "closed"
+          - table("post").get(result.rid).ping_status == "closed"
+          - table("post").get(result.rid).post_date == rev_post.post_modified
+          - table("post").get(result.rid).post_date_gmt == rev_post.post_modified_gmt
+          - table("post").get(result.rid).post_modified == rev_post.post_modified
+          - table("post").get(result.rid).guid == `http://localhost:8080/?p=${result.rid}`
+        what_if: [page-revisioned, attachment-not-revisioned]
+
+  save-actions:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",*," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: The editor's Update with new content writes one revision and takes the lock
+        do: { action: post_save, args: { id: 100, post_content: "Edited in the editor" } }
+        assert:
+          - rev_post_revs.count() == 3
+          - rev_post_lock.first().meta_value == "1796731200:1"
+      - step: Quick Edit with a new title writes one more
+        do: { action: post_quick_edit, args: { id: 100, post_title: "Revisions retitled" } }
+        assert:
+          - rev_post_revs.count() == 4
+      - step: Bulk Edit that changes only the comment setting adds none
+        do: { action: post_bulk_edit, args: { ids: "100", comment_status: closed } }
+        assert:
+          - result.updated == 1
+          - rev_post_revs.count() == 4
+      - step: Quick Draft makes the draft's first revision
+        do: { action: quick_draft, args: { post_title: "Quick idea", content: "Short note" } }
+        assert:
+          - 'table("post").where("post_parent", result.id).where("post_type", "revision").count() == 1'
+        what_if: [quick-edit-locked, bulk-edit-skips-locked]
+
+  quick-edit-locked:
+    steps:
+      - step: Quick Edit of the post Maria is editing is refused
+        do: { action: post_quick_edit, args: { id: 120, post_title: "Taken" } }
+        fails: "Saving is disabled: Maria Lopez is currently editing this post."
+
+  bulk-edit-skips-locked:
+    steps:
+      - step: Bulk Edit leaves out the post Maria is editing and counts it
+        do: { action: post_bulk_edit, args: { ids: "120,140", comment_status: closed } }
+        assert:
+          - result.updated == 1
+          - result.locked == 1
+          - marias_post.comment_status == "open"
+
+  whitespace-only:
+    steps:
+      - step: Only whitespace differs from the latest revision, so no revision
+        before: |
+          set(rev_post, #{ post_content: "  Body one\r\n\r\n" });
+        do: |
+          import "wp" as wp;
+          let db = #{ post: table("post"), meta: table("postmeta"), option: table("option"), user: table("user") };
+          #{ saved: wp::save_revision(db, 100, 1) != () }
+        assert:
+          - result.saved == false
+          - rev_post_revs.count() == 2
+
+  auto-draft-skipped:
+    steps:
+      - step: An auto-draft never gets a revision
+        before: |
+          set(rev_post, #{ post_status: "auto-draft", post_content: "Changed" });
+        do: |
+          import "wp" as wp;
+          let db = #{ post: table("post"), meta: table("postmeta"), option: table("option"), user: table("user") };
+          #{ saved: wp::save_revision(db, 100, 1) != () }
+        assert:
+          - result.saved == false
+
+  page-revisioned:
+    steps:
+      - step: A page (and wp_navigation, wp_global_styles) is revisioned like a post
+        before: |
+          set(rev_post, #{ post_type: "page", post_content: "Page body" });
+        do: |
+          import "wp" as wp;
+          let db = #{ post: table("post"), meta: table("postmeta"), option: table("option"), user: table("user") };
+          #{ saved: wp::save_revision(db, 100, 1) != () }
+        assert:
+          - result.saved == true
+          - rev_post_revs.count() == 3
+
+  attachment-not-revisioned:
+    steps:
+      - step: An attachment is not revisioned
+        before: |
+          set(rev_post, #{ post_type: "attachment", post_content: "Caption text" });
+        do: |
+          import "wp" as wp;
+          let db = #{ post: table("post"), meta: table("postmeta"), option: table("option"), user: table("user") };
+          #{ saved: wp::save_revision(db, 100, 1) != () }
+        assert:
+          - result.saved == false
+
+  limit:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: Keeping 2 of 4 deletes the oldest ones but never the autosave
+        do: |
+          import "wp" as wp;
+          let db = #{ post: table("post"), meta: table("postmeta"), option: table("option"), user: table("user") };
+          wp::prune_revisions(db, 140, 2);
+          #{ done: true }
+        assert:
+          - many_revs.count() == 3
+          - table("post").get(141) != ()
+          - table("post").get(142) == ()
+          - table("post").get(143) != ()
+          - table("post").get(144) != ()
+
+  restore:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: Restore This Revision copies title, content and excerpt back and adds a revision
+        do: { action: revision_restore, args: { revision_id: 102 } }
+        assert:
+          - result.post_id == 100
+          - rev_post.post_content == "Old body"
+          - rev_post.post_excerpt == "Old excerpt"
+          - rev_post.post_title == "Revisions under test"
+          - rev_post.post_status == "publish"
+          - rev_post.post_name == "revisions-under-test"
+          - rev_post_revs.count() == 3
+          - rev_post_last.count() == 1
+          - rev_post_last.first().meta_value == "1"
+        what_if: [restore-locked, restore-bad-id]
+
+  restore-locked:
+    steps:
+      - step: Maria holds the lock, so the restore is refused
+        before: |
+          set("postmeta", 900, #{ post_id: 100, meta_key: "_edit_lock", meta_value: "1796731150:2" });
+        do: { action: revision_restore, args: { revision_id: 102 } }
+        fails: "Maria Lopez is currently editing this post."
+
+  restore-bad-id:
+    steps:
+      - step: A post id is not a revision
+        do: { action: revision_restore, args: { revision_id: 100 } }
+        fails: "Invalid revision."
+
+  autosave:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: demo autosaves Maria's published post, which makes demo's autosave row
+        do: { action: post_autosave, args: { post_id: 120, post_title: "Maria's story", post_content: "Maria wrote this, demo edited", post_excerpt: "" } }
+        assert:
+          - result.kind == "autosave"
+          - marias_autosave.count() == 1
+          - table("post").get(result.id).post_author == 1
+          - table("post").get(result.id).post_status == "inherit"
+          - table("post").get(result.id).post_content == "Maria wrote this, demo edited"
+          - table("post").get(result.id).post_date == table("post").get(result.id).post_modified
+          - marias_post.post_content == "Maria wrote this"
+        vars:
+          demo_autosave: { record: post, from: result.id }
+        what_if: [autosave-trashed]
+      - step: A minute later the next autosave overwrites the same row and moves its dates
+        clock: +1m
+        do: { action: post_autosave, args: { post_id: 120, post_title: "Maria's story", post_content: "Second autosave", post_excerpt: "" } }
+        assert:
+          - result.kind == "autosave"
+          - result.id == demo_autosave.ID
+          - marias_autosave.count() == 1
+          - demo_autosave.post_content == "Second autosave"
+          - demo_autosave.post_modified_gmt > marias_post.post_modified_gmt
+      - step: An autosave equal to the post deletes the autosave
+        do: { action: post_autosave, args: { post_id: 120, post_title: "Maria's story", post_content: "Maria wrote this", post_excerpt: "" } }
+        assert:
+          - result.kind == "none"
+          - marias_autosave.count() == 0
+        what_if: [autosave-own-draft]
+
+  autosave-trashed:
+    steps:
+      - step: A post in the Trash can't be autosaved
+        before: |
+          set(marias_post, #{ post_status: "trash" });
+        do: { action: post_autosave, args: { post_id: 120, post_title: "x", post_content: "y", post_excerpt: "" } }
+        fails: "it is in the Trash"
+
+  autosave-own-draft:
+    steps:
+      - step: demo's own unlocked draft is saved in place, with no revision row
+        do: { action: post_autosave, args: { post_id: 110, post_title: "My draft", post_content: "Draft body, autosaved", post_excerpt: "" } }
+        assert:
+          - result.kind == "draft"
+          - result.id == 110
+          - my_draft.post_content == "Draft body, autosaved"
+          - my_draft.post_status == "draft"
+          - my_draft.post_modified == "2026-12-08 12:01:00"
+          - my_draft_revs.count() == 0
+          - my_draft_last.first().meta_value == "1"
+          - my_draft_lock.first().meta_value == "1796731260:1"
+
+  lock:
+    session: { app: admin, user_id: 1, user_login: demo, display_name: demo, role: administrator, caps: ",switch_themes,edit_themes,activate_plugins,edit_plugins,edit_users,edit_files,manage_options,moderate_comments,manage_categories,manage_links,upload_files,import,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_10,level_9,level_8,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages,delete_users,create_users,unfiltered_upload,edit_dashboard,update_plugins,delete_plugins,install_plugins,update_themes,install_themes,update_core,list_users,remove_users,promote_users,edit_theme_options,delete_themes,export," }
+    clock: 2026-12-08T12:00:00Z
+    steps:
+      - step: demo opens Maria's post while she edits it, and is told who holds it
+        do: { action: post_lock_take, args: { post_id: 120, take_over: false } }
+        assert:
+          - result.locked_by == 2
+          - result.name == "Maria Lopez"
+          - marias_lock.first().meta_value == "1796731150:2"
+        what_if: [expired-lock]
+      - step: demo takes over
+        do: { action: post_lock_take, args: { post_id: 120, take_over: true } }
+        assert:
+          - result.locked_by == 0
+          - marias_lock.count() == 1
+          - marias_lock.first().meta_value == "1796731200:1"
+      - step: Maria's next refresh learns that demo took over
+        as: { app: admin, user_id: 2, user_login: maria, display_name: Maria Lopez, role: editor, caps: ",moderate_comments,manage_categories,manage_links,upload_files,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages," }
+        do: { action: post_lock_take, args: { post_id: 120, take_over: false } }
+        assert:
+          - result.locked_by == 1
+          - result.name == "demo"
+      - step: Maria can't move the post demo is editing to the Trash
+        as: { app: admin, user_id: 2, user_login: maria, display_name: Maria Lopez, role: editor, caps: ",moderate_comments,manage_categories,manage_links,upload_files,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages," }
+        do: { action: post_trash, args: { ids: "120" } }
+        fails: "You cannot move this item to the Trash. demo is currently editing."
+        what_if: [bulk-trash-skips-locked]
+      - step: demo leaves the editor and the lock expires in 5 seconds
+        do: { action: post_lock_release, args: { post_id: 120 } }
+        assert:
+          - marias_lock.first().meta_value == "1796731055:1"
+      - step: Ten seconds later Maria can trash it
+        clock: +10s
+        as: { app: admin, user_id: 2, user_login: maria, display_name: Maria Lopez, role: editor, caps: ",moderate_comments,manage_categories,manage_links,upload_files,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages," }
+        do: { action: post_trash, args: { ids: "120" } }
+        assert:
+          - marias_post.post_status == "trash"
+
+  expired-lock:
+    steps:
+      - step: A lock older than 150 seconds is ignored and taken
+        before: |
+          set("postmeta", 8, #{ post_id: 120, meta_key: "_edit_lock", meta_value: "1796731000:2" });
+        do: { action: post_lock_take, args: { post_id: 120, take_over: false } }
+        assert:
+          - result.locked_by == 0
+          - marias_lock.first().meta_value == "1796731200:1"
+
+  bulk-trash-skips-locked:
+    steps:
+      - step: Bulk Move to Trash skips the locked post and counts it
+        as: { app: admin, user_id: 2, user_login: maria, display_name: Maria Lopez, role: editor, caps: ",moderate_comments,manage_categories,manage_links,upload_files,unfiltered_html,edit_posts,edit_others_posts,edit_published_posts,publish_posts,edit_pages,read,level_7,level_6,level_5,level_4,level_3,level_2,level_1,level_0,edit_others_pages,edit_published_pages,publish_pages,delete_pages,delete_others_pages,delete_published_pages,delete_posts,delete_others_posts,delete_published_posts,delete_private_posts,edit_private_posts,read_private_posts,delete_private_pages,edit_private_pages,read_private_pages," }
+        do: { action: post_trash, args: { ids: "120,100" } }
+        assert:
+          - result.moved == 1
+          - result.locked == 1
+          - marias_post.post_status == "publish"
+          - rev_post.post_status == "trash"

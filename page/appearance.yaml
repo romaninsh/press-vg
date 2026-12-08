@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Desktop admin page for chunks 09 and 11: the menus (wp_navigation posts; the full rows are on
+# Posts) with Create / Save / Delete Menu, and the style variations with Apply (each toolbar
+# entry opens its action's own form). Site identity is a toolbar entry on Options.
+title: Appearance
+body:
+  - kind: binder
+    name: menus
+    observe: admin_navigation
+    params:
+      columns:
+        ID: { label: "#", width: 60 }
+        post_title: { label: Menu Name, pin: true }
+        post_name: { label: Slug }
+        post_status:
+          label: Status
+          color: { success: [publish], muted: [draft], danger: [trash] }
+        in_header:
+          label: In the header
+          color: { success: ["1"], muted: ["0"] }
+          labels: { "1": "Yes", "0": "No" }
+        post_modified: { label: Modified }
+      default_sort: { column: post_title, direction: asc }
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      toolbar:
+        - navigation_create
+        - navigation_save
+        - label: Delete Menu…
+          action: |
+            let f = actions.navigation_delete_form();
+            actions.navigation_delete(f);
+            toast("Menu deleted.", "success");
+  - kind: binder
+    name: styles
+    observe: style_variation
+    params:
+      columns: [title, slug, heading_font, body_font, colors]
+      default_sort: { column: sort, direction: asc }
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      toolbar:
+        - styles_apply

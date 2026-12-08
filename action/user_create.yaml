@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Add User (wp_insert_user as WordPress's user-new.php calls it): the wp_users row, its 15 meta
+# rows in WordPress's order, the role and level. No password: user_pass gets WordPress's own
+# hash of the empty password (lib/wp_user.rhai). Spec: agents/chunks/05-users/notes/add-user.md.
+kind: script
+label: Add User
+atomic: true
+params:
+  user_login: { type: string, label: Username }
+  email: { type: string, label: Email }
+  first_name: { type: string, label: First Name, required: false }
+  last_name: { type: string, label: Last Name, required: false }
+  url: { type: string, label: Website, required: false }
+  role: { type: string, label: "Role (empty = the default role)", required: false }
+returns:
+  id: { type: int }
+body: |
+  import "wp" as wp;
+  import "wp_user" as wu;
+  let who = wp::who(session.is_desktop(), session.user_id, session.caps);
+  if !wp::can(who.caps, "create_users") { fail("Sorry, you are not allowed to create users."); }
+  let users = table("user");
+  let meta = table("usermeta");
+  let options = table("option");
+
+  let login = wu::t(args.user_login);
+  if login == "" { fail("Error: Please enter a username."); }
+  if !wu::valid_login(login) { fail("Error: This username is invalid because it uses illegal characters. Please enter a valid username."); }
+  if login.len() > 60 { fail("Error: Username may not be longer than 60 characters."); }
+  if wu::login_taken(users, login, -1) { fail("Error: This username is already registered. Please choose another one."); }
+  let email = wu::check_email(users, args.email, -1);
+  let url = wu::check_url(args.url);
+  let first = wu::text_field(args.first_name);
+  let last = wu::text_field(args.last_name);
+
+  let role = wu::t(args.role);
+  if role == "" { role = wp::text(wp::option(#{ option: options }, "default_role", "subscriber")); }
+  else if !wp::can(who.caps, "promote_users") { fail("Sorry, you are not allowed to give users that role."); }
+  wu::check_role(options, role);
+
+  let id = users.insert(#{
+    user_login: login,
+    user_pass: wu::EMPTY_PASSWORD_HASH(),
+    user_nicename: wu::nicename(users, login),
+    user_email: email,
+    user_url: url,
+    user_registered: now(),
+    user_activation_key: "",
+    user_status: 0,
+    display_name: wu::display_name(first, last, login),
+  });
+  let uid = parse_int(`${id}`);
+  for kv in [["nickname", login], ["first_name", first], ["last_name", last], ["description", ""],
+             ["rich_editing", "true"], ["syntax_highlighting", "true"], ["infinite_scrolling", "true"],
+             ["comment_shortcuts", "false"], ["admin_color", "modern"], ["use_ssl", "0"],
+             ["show_admin_bar_front", "true"], ["locale", ""]] {
+    meta.insert(#{ user_id: uid, meta_key: kv[0], meta_value: kv[1] });
+  }
+  wp::set_role(meta, options, uid, role);
+  meta.insert(#{ user_id: uid, meta_key: "dismissed_wp_pointers", meta_value: "" });
+  #{ id: uid }
